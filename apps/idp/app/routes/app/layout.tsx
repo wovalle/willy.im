@@ -1,9 +1,11 @@
 import { Form, Link, Outlet, useLocation } from "react-router"
-import { ShieldCheck, UserCog } from "lucide-react"
+import { UserCog } from "lucide-react"
 
 import type { Route } from "./+types/layout"
 import { consoleContext } from "~/lib/console.server"
+import { GuachiMark } from "~/components/guachi-mark"
 import { Avatar } from "~/components/avatar"
+import { BRAND } from "~/lib/brand"
 import { cn } from "~/lib/utils"
 import { appContext } from "~/context"
 
@@ -60,8 +62,8 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
       <header className="flex items-center justify-between border-b pb-4">
         <nav className="flex items-center gap-5" aria-label="Primary">
           <Link to="/" className="mr-1 flex items-center gap-2 no-underline">
-            <ShieldCheck className="text-primary size-5" />
-            <span className="font-semibold">willy.im IdP</span>
+            <GuachiMark className="text-primary size-6" />
+            <span className="font-semibold">{BRAND}</span>
           </Link>
           {links.map((t) => (
             <Link

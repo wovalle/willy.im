@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 import { Resend } from "resend"
 
 import * as schema from "../db/schema"
+import { BRAND } from "./brand"
 import type { BaseServiceContext } from "./services"
 
 /** Normalize an email for storage and matching (the invite↔user join key). */
@@ -74,10 +75,10 @@ export async function claimInvitationsForUser(
 function renderInviteEmail(baseUrl: string, app: string, role: string, token: string) {
   const link = `${baseUrl}/invite/accept?token=${encodeURIComponent(token)}`
   return {
-    subject: `You've been invited to ${app} on willy.im`,
+    subject: `You've been invited to ${app}`,
     html: `<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#0a0a0a;">
       <p>You've been invited to <strong>${app}</strong> as <strong>${role}</strong>.</p>
-      <p>Click to accept and sign in to willy.im:</p>
+      <p>Accept and sign in with your ${BRAND} account. If you don't have one yet, it's created for this email:</p>
       <p><a href="${link}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">Accept invitation</a></p>
       <p style="color:#666;font-size:14px;">This invitation expires in 7 days. If you weren't expecting it, ignore this email.</p>
     </body></html>`,

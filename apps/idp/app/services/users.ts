@@ -34,7 +34,7 @@ export const users = declareService((ctx) => {
   return {
     list: method(
       {
-        summary: "List every willy.im user, newest first",
+        summary: "List every user, newest first",
         permission: "*",
         hints: { readOnly: true },
         ...io("users.list"),

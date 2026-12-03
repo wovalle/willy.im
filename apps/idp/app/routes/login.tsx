@@ -4,12 +4,14 @@ import { Fingerprint, Loader2, Mail } from "lucide-react"
 
 import type { Route } from "./+types/login"
 import { authClient, authErrorText } from "~/lib/auth-client"
+import { BRAND, pageTitle } from "~/lib/brand"
 import { consentClient } from "~/lib/consent.server"
 import { UNNAMED_CLIENT } from "~/lib/client-display"
 import { clientLog } from "~/lib/log"
 import { safeNext } from "~/lib/next-url"
 import { dropExpiredSignedQuery } from "~/lib/oauth-query"
 import { appContext } from "~/context"
+import { GuachiMark } from "~/components/guachi-mark"
 import { Button } from "~/components/ui/button"
 import {
   Card,
@@ -22,7 +24,7 @@ import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 
 export function meta() {
-  return [{ title: "Sign in · willy.im" }]
+  return pageTitle("Sign in")
 }
 
 // Mid-OIDC, the plugin sends the user here with the authorize request on the
@@ -138,11 +140,16 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     <main id="main" className="flex min-h-screen flex-col items-center justify-center p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Sign in to willy.im</CardTitle>
+          <div className="bg-primary/10 text-primary mb-2 flex size-10 items-center justify-center rounded-lg">
+            <GuachiMark className="size-7" />
+          </div>
+          <CardTitle>Sign in with {BRAND}</CardTitle>
           <CardDescription>
-            {step === "email"
-              ? "One identity across willy.im projects."
-              : `We sent a code to ${email}.`}
+            {step === "otp"
+              ? `El ${BRAND} sent a code to ${email}.`
+              : appName
+                ? `Use your ${BRAND} account to get into ${appName}.`
+                : "One account for all your apps."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

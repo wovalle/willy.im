@@ -4,6 +4,7 @@ import { Loader2, UserRound } from "lucide-react"
 
 import type { Route } from "./+types/name"
 import { authClient, authErrorText } from "~/lib/auth-client"
+import { BRAND, pageTitle } from "~/lib/brand"
 import { UNNAMED_CLIENT } from "~/lib/client-display"
 import { consentClient } from "~/lib/consent.server"
 import { NAME_MAX_LENGTH } from "~/lib/name-step"
@@ -15,7 +16,7 @@ import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 
 export function meta() {
-  return [{ title: "Your name · willy.im" }]
+  return pageTitle("Your name")
 }
 
 // Reached from an authorize request by someone with no name (see name-step.ts),
@@ -73,7 +74,7 @@ export default function Name({ loaderData }: Route.ComponentProps) {
           </div>
           <CardTitle>What's your name?</CardTitle>
           <CardDescription>
-            {appName ? `${appName} and the other apps` : "The apps"} you use with willy.im will show it.
+            {appName ? `${appName} and the other apps` : "The apps"} where you use your {BRAND} account will show it.
           </CardDescription>
         </CardHeader>
         <CardContent>

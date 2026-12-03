@@ -2,6 +2,7 @@ import { Link, redirect } from "react-router"
 
 import type { Route } from "./+types/invite.accept"
 import { getApplicationByApp } from "~/lib/admin.server"
+import { BRAND, pageTitle } from "~/lib/brand"
 import { clientDisplayName } from "~/lib/client-display"
 import { claimInvitationsForUser, getInvitationByToken } from "~/lib/members.server"
 import { trackServerEvent } from "~/lib/luchy.server"
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/com
 import { appContext } from "~/context"
 
 export function meta() {
-  return [{ title: "Accept invitation · willy.im" }]
+  return pageTitle("Accept invitation")
 }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
@@ -62,8 +63,8 @@ export default function InviteAccept({ loaderData }: Route.ComponentProps) {
             <CardHeader>
               <CardTitle>You've been invited to {loaderData.app}</CardTitle>
               <CardDescription>
-                Join <strong>{loaderData.app}</strong> as <strong>{loaderData.role}</strong> with{" "}
-                {loaderData.email}.
+                Join <strong>{loaderData.app}</strong> as <strong>{loaderData.role}</strong> with your {BRAND}{" "}
+                account, {loaderData.email}.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">

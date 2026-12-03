@@ -3,11 +3,12 @@ import { useSearchParams } from "react-router"
 import { Loader2 } from "lucide-react"
 
 import { authClient } from "~/lib/auth-client"
+import { pageTitle } from "~/lib/brand"
 import { safeNext } from "~/lib/next-url"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 
 export function meta() {
-  return [{ title: "Signing in · willy.im" }]
+  return pageTitle("Signing in")
 }
 
 /**
@@ -33,7 +34,7 @@ export default function LoginVerify() {
     }
 
     authClient.signIn.emailOtp({ email, otp: code }).then(({ error }) => {
-      if (error) setError(error.message ?? "This sign-in link is invalid or expired.")
+      if (error) setError("This sign-in link expired or was already used.")
       // Full-document load so the session cookie is sent on the next request.
       else window.location.assign(safeNext(params) ?? "/")
     })
