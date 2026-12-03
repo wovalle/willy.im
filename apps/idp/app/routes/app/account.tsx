@@ -4,7 +4,8 @@ import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react"
 
 import type { Route } from "./+types/account"
 import { consoleContext } from "~/lib/console.server"
-import { authClient } from "~/lib/auth-client"
+import { authClient, authErrorText } from "~/lib/auth-client"
+import { NAME_MAX_LENGTH } from "~/lib/name-step"
 import { Avatar } from "~/components/avatar"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -97,6 +98,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         </div>
       </header>
 
+      <NameCard name={user.name ?? ""} />
+
       <Card>
         <CardHeader>
           <CardTitle>Passkeys</CardTitle>
@@ -162,5 +165,54 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         </Button>
       </section>
     </div>
+  )
+}
+
+function NameCard({ name: current }: { name: string }) {
+  const revalidator = useRevalidator()
+  const [name, setName] = useState(current)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const trimmed = name.trim()
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setPending(true)
+    const { error } = await authClient.updateUser({ name: trimmed })
+    if (error) setError(authErrorText(error, "Couldn't save your name."))
+    // The header shows it too, so the layout has to read it again.
+    else await revalidator.revalidate()
+    setPending(false)
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Name</CardTitle>
+        <CardDescription>Shown in every app you sign in to with willy.im.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <form onSubmit={save} className="flex gap-2">
+          <Input
+            aria-label="Name"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={NAME_MAX_LENGTH}
+            disabled={pending}
+          />
+          <Button type="submit" variant="outline" disabled={pending || !trimmed || trimmed === current}>
+            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+            Save
+          </Button>
+        </form>
+        {error ? (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

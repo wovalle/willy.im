@@ -16,6 +16,7 @@ import { hashClientSecret } from "./client-secret.server"
 import { reportError } from "./error-reporting.server"
 import { linkVerifiedIdentity } from "./identities.server"
 import { claimInvitationsForUser } from "./members.server"
+import { nameStep } from "./name-step"
 import type { BaseServiceContext } from "./services"
 import {
   SIGNUP_NOT_ALLOWED_MESSAGE,
@@ -351,6 +352,7 @@ export function createAuthService(
       oauthProvider({
         loginPage: "/login",
         consentPage: "/consent",
+        signup: { shouldRedirect: nameStep },
         // Same hasher the plugin's "hashed" default uses (SHA-256 -> base64url,
         // no padding) — but ours, so our direct client inserts and the plugin's
         // own writes/verifies can never drift apart. `verify` is omitted on
