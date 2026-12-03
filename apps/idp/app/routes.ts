@@ -10,6 +10,8 @@ export default [
   route("link/discord", "routes/link.discord.tsx"),
   route("impersonation/stop", "routes/impersonation.stop.ts"),
   route("consent", "routes/consent.tsx"),
+  // Asked once, between signing in and consent, of whoever has no name yet.
+  route("name", "routes/name.tsx"),
   route("auth/*", "routes/auth/auth.$.ts"),
 
   // Every user's avatar, seeded on their id. Public and database-free — see the

@@ -148,11 +148,12 @@ Built: email (magic-link + OTP) and passkey sign-in · OIDC provider
 role claims · admin console (apps, users, workspaces, app detail) · management
 API + OpenAPI · client-secret rotation · custom domains · app admins/members +
 invitations · scoped management keys and end-user API keys · linked identities ·
-audit · impersonation · resource-scoped grants.
+audit · impersonation · resource-scoped grants · names (asked once at sign-in,
+edited in Account).
 
 In progress: per-app user metadata.
 
-Later: centralized profile editing · MFA · Organizations tier · SAML / SCIM.
+Later: editing the rest of the profile · MFA · Organizations tier · SAML / SCIM.
 
 See the [epic](https://github.com/wovalle/willy.im/issues/33).
 
