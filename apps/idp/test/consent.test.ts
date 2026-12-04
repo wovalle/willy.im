@@ -62,7 +62,7 @@ describe("consent screen", () => {
     expect(loaderData.client).toEqual({ name: "Acme Invoices", host: "invoices.acme.test", icon: null })
     expect(html).toContain("Acme Invoices")
     expect(html).toContain("invoices.acme.test")
-    expect(html).toContain("Your email address")
+    expect(html).toContain("See your email address")
     expect(html).not.toContain(clientId)
   })
 

@@ -82,7 +82,7 @@ export const members = declareService((ctx) => {
       {
         summary: "Add an existing user to the app, or email an invitation to a new one",
         description:
-          "An email that belongs to a willy.im user joins at once (`added`); any other gets a pending invitation and an accept link by email (`invited`), converted on their first sign-in. `permissions` are the IdP's management verbs and must all be held by the caller; `productPermissions` are grants from the app's own catalog, each checked against the catalog and, for `<type>:<id>`, against the app's live list (422 names a miss, 502 when the list could not be read). 409 when they are already a member.",
+          "An email that belongs to an existing user joins at once (`added`); any other gets a pending invitation and an accept link by email (`invited`), converted on their first sign-in. `permissions` are the IdP's management verbs and must all be held by the caller; `productPermissions` are grants from the app's own catalog, each checked against the catalog and, for `<type>:<id>`, against the app's live list (422 names a miss, 502 when the list could not be read). 409 when they are already a member.",
         permission: "member:invite",
         ...io("members.invite"),
       },

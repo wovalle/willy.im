@@ -50,6 +50,10 @@ describe("authErrorText", () => {
     expect(authErrorText({ message: "Too many requests", status: 429 }, "Failed.")).toBe("Too many requests")
   })
 
+  it("says a wrong code is wrong, without the jargon", () => {
+    expect(authErrorText({ code: "INVALID_OTP", message: "Invalid OTP", status: 400 }, "Failed.")).toMatch(/isn't right/)
+  })
+
   it("names an expired authorize request", () => {
     expect(authErrorText({ error: "invalid_signature", status: 400 }, "Failed.")).toMatch(/expired/)
   })

@@ -1,9 +1,13 @@
 # idp — one identity for all my apps
 
 `idp.willy.im` is a standards-based **OAuth 2.1 / OpenID Connect provider**. Apps
-add "Sign in with willy.im" instead of building their own auth, and the IdP owns
+add "Sign in with Guachi" instead of building their own auth, and the IdP owns
 the user's identity, profile, and access. The goal: **delete account-handling code
 from every other project** and centralize it here.
+
+People know it as **Guachi**, from *guachimán*, the Dominican watchman. When to write "Guachi" and
+when "El Guachi" is in [`app/lib/brand.ts`](app/lib/brand.ts), where the name lives. `idp`, `idp.willy.im`
+and `@willyim/idp` are identifiers and keep theirs.
 
 Website: [willy.im/idp](https://willy.im/idp)
 
@@ -11,7 +15,7 @@ React Router 7 + Cloudflare Workers + D1 + Better Auth.
 
 ## Principles
 
-- **One user store, many apps.** A person has a single willy.im identity across
+- **One user store, many apps.** A person has a single identity across
   every app — never per-app accounts.
 - **Authentication is central; authorization is per-app.** Anyone can prove who
   they are; each application decides who gets in and what they can do.

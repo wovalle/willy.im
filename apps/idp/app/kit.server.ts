@@ -5,6 +5,7 @@ import { toMcpServer } from "@willyim/kit/mcp"
 import type { AppContext } from "./context"
 import { auditTrail, humanIdOf } from "./lib/audit.server"
 import type { AuthService } from "./lib/auth.server"
+import { BRAND } from "./lib/brand"
 import { principalFrom } from "./lib/caller.server"
 import { appRbac } from "./lib/permissions"
 import type { ResourceLister } from "./lib/resources.server"
@@ -78,7 +79,7 @@ const services = {
 export const app = createApp({
   name: "idp",
   description:
-    "willy.im identity: applications, their members, workspaces and keys, linked identities and the audit trail.",
+    `${BRAND}, the identity provider: applications, their members, workspaces and keys, linked identities and the audit trail.`,
   auth: appRbac,
   context,
   services,
@@ -170,7 +171,7 @@ export async function serveMcp(c: AppContext, request: Request): Promise<Respons
     const tenant = match[1] ? decodeURIComponent(match[1]) : null
     const ctx = await app.context(principal, tenant, depsOf(c, request))
     const server = toMcpServer(app, ctx, {
-      instructions: `willy.im IdP${tenant ? `, app "${tenant}"` : " (IdP level)"}: the tools this key may call here.`,
+      instructions: `${BRAND}, the identity provider${tenant ? `, app "${tenant}"` : " (IdP level)"}: the tools this key may call here.`,
     })
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

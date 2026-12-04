@@ -5,6 +5,7 @@ import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react"
 import type { Route } from "./+types/account"
 import { consoleContext } from "~/lib/console.server"
 import { authClient, authErrorText } from "~/lib/auth-client"
+import { BRAND, pageTitle } from "~/lib/brand"
 import { NAME_MAX_LENGTH } from "~/lib/name-step"
 import { Avatar } from "~/components/avatar"
 import { Button } from "~/components/ui/button"
@@ -13,7 +14,7 @@ import { Input } from "~/components/ui/input"
 import { appContext } from "~/context"
 
 export function meta() {
-  return [{ title: "Account · willy.im" }]
+  return pageTitle("Account")
 }
 
 type Passkey = { id: string; name?: string | null }
@@ -190,7 +191,7 @@ function NameCard({ name: current }: { name: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Name</CardTitle>
-        <CardDescription>Shown in every app you sign in to with willy.im.</CardDescription>
+        <CardDescription>Shown in every app where you use your {BRAND} account.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form onSubmit={save} className="flex gap-2">

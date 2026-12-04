@@ -1,16 +1,18 @@
 import { useState } from "react"
-import { Check, Loader2, ShieldCheck } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 
 import type { Route } from "./+types/consent"
 import { authClient, authErrorText } from "~/lib/auth-client"
+import { BRAND, pageTitle } from "~/lib/brand"
 import { consentClient } from "~/lib/consent.server"
 import { signedQueryExpired } from "~/lib/oauth-query"
+import { GuachiMark } from "~/components/guachi-mark"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
 
 export function meta() {
-  return [{ title: "Authorize · willy.im" }]
+  return pageTitle("Authorize")
 }
 
 // The plugin sends the user here with the authorization request on the query
@@ -26,10 +28,10 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
 }
 
 const SCOPE_LABELS: Record<string, string> = {
-  openid: "Verify your identity",
-  profile: "Your name and profile info",
-  email: "Your email address",
-  offline_access: "Stay signed in (refresh access)",
+  openid: "Know it's you",
+  profile: "See your name and picture",
+  email: "See your email address",
+  offline_access: "Keep you signed in",
 }
 
 export default function Consent({ loaderData }: Route.ComponentProps) {
@@ -76,21 +78,21 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
             />
           ) : (
             <div className="bg-primary/10 text-primary mb-2 flex size-10 items-center justify-center rounded-lg">
-              <ShieldCheck aria-hidden="true" className="size-5" />
+              <GuachiMark className="size-7" />
             </div>
           )}
-          <CardTitle>Authorize access</CardTitle>
+          <CardTitle>Continue with your {BRAND} account</CardTitle>
           <CardDescription>
-            <span className="text-foreground font-medium">{client.name}</span> wants to sign you in
-            with your willy.im account.
-            {client.host ? <span className="mt-1 block text-xs">Returns you to {client.host}</span> : null}
+            <span className="text-foreground font-medium">{client.name}</span> wants to know who you are. If
+            you allow it, El {BRAND} will tell it.
+            {client.host ? <span className="mt-1 block text-xs">You'll go back to {client.host}</span> : null}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {scopes.length > 0 ? (
             <>
               <h2 className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">
-                It will be able to access
+                It will be able to
               </h2>
               <ul className="flex flex-col gap-2">
                 {scopes.map((s) => (

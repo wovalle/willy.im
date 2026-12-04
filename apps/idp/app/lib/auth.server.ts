@@ -11,6 +11,7 @@ import { oauthProvider } from "@better-auth/oauth-provider"
 import { Resend } from "resend"
 
 import * as schema from "../db/schema"
+import { BRAND } from "./brand"
 import { accessTokenClaimsFor, customClaimsFor, pictureClaimFor } from "./claims.server"
 import { hashClientSecret } from "./client-secret.server"
 import { reportError } from "./error-reporting.server"
@@ -31,13 +32,13 @@ import {
 function renderOtpEmail(baseUrl: string, email: string, otp: string) {
   const link = `${baseUrl}/login/verify?email=${encodeURIComponent(email)}&code=${otp}`
   return {
-    subject: `${otp} is your willy.im sign-in code`,
+    subject: `${otp} is your ${BRAND} sign-in code`,
     html: `<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#0a0a0a;">
-      <p>Your willy.im sign-in code:</p>
+      <p>El ${BRAND} has your sign-in code:</p>
       <p style="font-size:1.75rem;font-weight:700;letter-spacing:0.25em;margin:0.5rem 0;">${otp}</p>
-      <p>Or click to sign in instantly:</p>
-      <p><a href="${link}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">Sign in to willy.im</a></p>
-      <p style="color:#666;font-size:14px;">This code expires in 10 minutes. If you didn't request it, ignore this email.</p>
+      <p>Or skip the typing:</p>
+      <p><a href="${link}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">Sign in with ${BRAND}</a></p>
+      <p style="color:#666;font-size:14px;">This code expires in 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it.</p>
     </body></html>`,
   }
 }
@@ -111,7 +112,7 @@ export function createAuthService(
     : [...new Set([...prodOrigins, "http://localhost:5173", "http://localhost:9100"])]
 
   return betterAuth({
-    appName: "willy.im",
+    appName: BRAND,
     basePath: "/auth",
     baseURL: url.origin,
     secret: env.BETTER_AUTH_SECRET,
@@ -317,7 +318,7 @@ export function createAuthService(
         },
       }),
       passkey({
-        rpName: "willy.im",
+        rpName: BRAND,
         rpID: url.hostname,
         origin: url.origin,
       }),

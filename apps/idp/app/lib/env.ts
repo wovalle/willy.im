@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { BRAND } from "./brand"
+
 /** The dev-only fallback secret. Allowed outside production; refused in it. */
 const DEV_SECRET = "dev-insecure-secret-change-me"
 
@@ -21,7 +23,7 @@ const appEnvSchema = z.object({
 
   // Auth email sender. Optional locally — without it OTPs are logged to console.
   RESEND_TOKEN: z.string().optional(),
-  EMAIL_FROM: z.string().default("willy.im <noreply@emails.willy.im>"),
+  EMAIL_FROM: z.string().default(`${BRAND} <noreply@emails.willy.im>`),
 
   // Admin console + management API. Comma-separated allowlist of admin emails.
   ADMIN_EMAILS: z.string().default("hey@willy.im"),

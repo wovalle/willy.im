@@ -3,6 +3,7 @@ import { eq, and } from "drizzle-orm"
 
 import type { Route } from "./+types/link.discord"
 import * as schema from "~/db/schema"
+import { BRAND, pageTitle } from "~/lib/brand"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
@@ -32,7 +33,7 @@ function errorMessage(code: string): string {
     case "unable_to_link_account":
       return "Discord says the email on that account isn't verified. Verify it in Discord (User Settings → My Account), then try again."
     case "account_already_linked_to_different_user":
-      return "That Discord account is already linked to a different willy.im account. Ask Willy to move it."
+      return `That Discord account is already linked to a different ${BRAND} account. Ask an admin to move it.`
     case "access_denied":
       return "Discord sign-in was cancelled. Nothing changed — try again."
     default:
@@ -41,7 +42,7 @@ function errorMessage(code: string): string {
 }
 
 export function meta() {
-  return [{ title: "Link Discord · willy.im" }]
+  return pageTitle("Link Discord")
 }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
@@ -131,7 +132,7 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
             <>
               <p className="text-muted-foreground text-sm">
                 Discord id <code>{linkedId}</code>. If bender still doesn't answer you, it's
-                permissions, not identity — ask Willy.
+                permissions, not identity: ask an admin.
               </p>
               <Button variant="outline" render={<Link to="/account">Go to your account</Link>} />
             </>
