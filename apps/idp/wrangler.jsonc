@@ -55,6 +55,8 @@
   "ratelimits": [
     { "name": "SIGN_IN_EMAIL_LIMIT", "namespace_id": "2001", "simple": { "limit": 3, "period": 60 } },
     { "name": "SIGN_IN_IP_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
+    // Calls to kit methods from outside (/api, /mcp), per key or person (app/kit.server.ts).
+    { "name": "KIT_LIMIT", "namespace_id": "2003", "simple": { "limit": 120, "period": 60 } },
   ],
   "routes": [
     {

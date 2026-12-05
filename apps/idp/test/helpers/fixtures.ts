@@ -251,8 +251,24 @@ export function kitContext(
     auth: deps.auth ?? sessionlessAuth,
     resources: deps.resources ?? noResources,
     request: deps.request ?? new Request("https://idp.willy.im/"),
+    rateLimits: { KIT_LIMIT: unlimited() },
   })
 }
+
+/** A rate limit binding that lets everything through, and records the keys it saw. */
+export function unlimited(budget = Infinity) {
+  const keys: string[] = []
+  return {
+    keys,
+    async limit({ key }: { key: string }) {
+      keys.push(key)
+      return { success: keys.filter((k) => k === key).length <= budget }
+    },
+  }
+}
+
+/** The worker's `cloudflare` for tests: the bindings kit methods need from outside. */
+export const testCloudflare = (KIT_LIMIT = unlimited()) => ({ env: { KIT_LIMIT } })
 
 /** A signed-in member of one app holding exactly `permissions` there. */
 export function memberPrincipal(userId: string, app: string, permissions: AppPermission[]): IdpPrincipal {

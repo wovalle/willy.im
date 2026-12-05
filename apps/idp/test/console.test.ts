@@ -8,6 +8,7 @@ import {
   createMember,
   createUser,
   noResources,
+  testCloudflare
 } from "./helpers/fixtures"
 import { createTestHarness, routerContext, type TestHarness } from "./helpers/harness"
 
@@ -33,7 +34,7 @@ describe("console", () => {
         getSession: async () => (session ? { user: session, session: { impersonatedBy: null } } : null),
       },
     } as unknown as AuthService
-    return routerContext({ ...h.ctx, services: { auth, resources: noResources }, cloudflare: {} })
+    return routerContext({ ...h.ctx, services: { auth, resources: noResources }, cloudflare: testCloudflare() })
   }
 
   /** Runs a route handler, returning a thrown Response (redirects) as its answer. */

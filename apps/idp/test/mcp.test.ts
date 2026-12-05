@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import type { AppContext } from "../app/context"
 import { serveMcp } from "../app/kit.server"
 import type { AuthService } from "../app/lib/auth.server"
-import { bootstrapAdminKey, createApplication, mintApiKey, noResources } from "./helpers/fixtures"
+import { bootstrapAdminKey, createApplication, mintApiKey, noResources, testCloudflare } from "./helpers/fixtures"
 import { createTestHarness, type TestHarness } from "./helpers/harness"
 
 /**
@@ -20,7 +20,7 @@ describe("MCP", () => {
   beforeEach(async () => {
     h = createTestHarness()
     const auth = { api: { getSession: async () => null } } as unknown as AuthService
-    c = { ...h.ctx, services: { auth, resources: noResources } } as unknown as AppContext
+    c = { ...h.ctx, services: { auth, resources: noResources }, cloudflare: testCloudflare() } as unknown as AppContext
     admin = await bootstrapAdminKey(h.ctx)
     await createApplication(h.ctx, { app: "acme" })
   })
