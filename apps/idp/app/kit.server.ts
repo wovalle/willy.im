@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
-import { createApp, type ContextInput } from "@willyim/kit"
+import { createApp, type ContextInput, type Limiter } from "@willyim/kit"
 import { toMcpServer } from "@willyim/kit/mcp"
 
 import type { AppContext } from "./context"
@@ -38,6 +38,12 @@ export type KitDeps = {
   /** Asks an app which instances of a declared resource type it holds. */
   resources: ResourceLister
   request: Request
+  /**
+   * The request's rate limit bindings (wrangler.jsonc). Every call to a method
+   * from outside (/api, /mcp) spends one of KIT_LIMIT, per key or person; the
+   * console calls them directly and spends nothing.
+   */
+  rateLimits: { KIT_LIMIT: Limiter }
 }
 
 const context = ({ principal, tenantId }: ContextInput, deps: KitDeps) => ({
@@ -58,6 +64,7 @@ const context = ({ principal, tenantId }: ContextInput, deps: KitDeps) => ({
   headers: deps.request.headers,
   /** Invite links point back at the host that served the request. */
   origin: new URL(deps.request.url).origin,
+  rateLimits: deps.rateLimits,
 })
 
 const services = {
@@ -106,6 +113,7 @@ export const depsOf = (c: AppContext, request: Request): KitDeps => ({
   auth: c.services.auth,
   resources: c.services.resources,
   request,
+  rateLimits: { KIT_LIMIT: c.cloudflare.env.KIT_LIMIT },
 })
 
 /** The context of one request, in `tenant` (an app key, or null for the IdP level). */

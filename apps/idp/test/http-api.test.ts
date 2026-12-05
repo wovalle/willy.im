@@ -10,6 +10,8 @@ import {
   createUser,
   mintApiKey,
   noResources,
+  testCloudflare,
+  unlimited,
 } from "./helpers/fixtures"
 import { createTestHarness, type TestHarness } from "./helpers/harness"
 
@@ -30,7 +32,7 @@ describe("the generated HTTP API", () => {
     const auth = {
       api: { getSession: async () => ({ user, session: { impersonatedBy: null } }) },
     } as unknown as AuthService
-    c = { ...h.ctx, services: { auth, resources: noResources } } as unknown as AppContext
+    c = { ...h.ctx, services: { auth, resources: noResources }, cloudflare: testCloudflare() } as unknown as AppContext
     admin = (await bootstrapAdminKey(h.ctx)).token
     await createApplication(h.ctx, { app: "acme", permissions: ["invoices:read"] })
     await createApplication(h.ctx, { app: "other" })
@@ -57,6 +59,21 @@ describe("the generated HTTP API", () => {
     } catch {}
     return { status: res.status, body }
   }
+
+  it("limits each key to KIT_LIMIT, and tells it how long to wait", async () => {
+    const KIT_LIMIT = unlimited(2)
+    c = { ...c, cloudflare: testCloudflare(KIT_LIMIT) } as AppContext
+    const list = () => call("/api/applications.list", { token: admin })
+
+    expect((await list())?.status).toBe(200)
+    expect((await list())?.status).toBe(200)
+    expect(await list()).toEqual({
+      status: 429,
+      body: expect.objectContaining({ retryAfter: 60, error: expect.stringContaining("applications.list") }),
+    })
+    expect(new Set(KIT_LIMIT.keys).size).toBe(1)
+    expect(KIT_LIMIT.keys[0]).toMatch(/^KIT_LIMIT:adminkey:/)
+  })
 
   it("validates an end-user key at /apps/<app>/api/user_keys.validate with the app's own key", async () => {
     await createMember(h.ctx, { app: "acme", userId: user.id, role: "member", productPermissions: ["invoices:read"] })
