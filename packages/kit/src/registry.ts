@@ -1,5 +1,6 @@
 import { lazyOf } from "./lazy.js"
 import { bind, isMethod, type OnCall } from "./method.js"
+import type { RateLimits } from "./rate-limit.js"
 import { META, type MethodMeta } from "./types.js"
 
 export type Factory = ((ctx: any) => object) & { description?: string }
@@ -10,6 +11,7 @@ type View = {
   service: string
   onCall: OnCall | undefined
   internal: boolean
+  limits: RateLimits | undefined
 }
 
 const views = new WeakMap<object, View>()
@@ -36,8 +38,8 @@ function lazyMember(name: string): PropertyDescriptor {
       configurable: true,
       get(this: object) {
         const { view, state } = viewOf(this)
-        const { source, ctx, service, onCall, internal } = state
-        const bound = bind(source[name] as never, ctx, service, name, onCall, internal)
+        const { source, ctx, service, onCall, internal, limits } = state
+        const bound = bind(source[name] as never, ctx, service, name, onCall, internal, limits)
         setMember(view, name, bound)
         return bound
       },
@@ -60,10 +62,11 @@ export function bindService(
   service: string,
   onCall: OnCall | undefined,
   internal: boolean,
+  limits?: RateLimits,
 ) {
   const source: Record<PropertyKey, unknown> = { ...built }
   const methods: Record<PropertyKey, unknown> = {}
-  views.set(methods, { source, ctx, service, onCall, internal })
+  views.set(methods, { source, ctx, service, onCall, internal, limits })
   for (const key of Reflect.ownKeys(source)) {
     const value = source[key]
     if (typeof key === "string" && isMethod(value))

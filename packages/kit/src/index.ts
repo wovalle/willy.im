@@ -19,6 +19,7 @@ export { fail, safe } from "./errors.js"
 export { kitImage, type KitImage } from "./image.js"
 export { lazyService, loadServices } from "./lazy.js"
 export { method } from "./method.js"
+export { rateLimit, rateLimited, RETRY_AFTER } from "./rate-limit.js"
 export {
   definePermissions,
   type DefinePermissionsConfig,
@@ -40,6 +41,7 @@ export type {
   Grant,
   Hints,
   KitFields,
+  Limiter,
   Method,
   Permission,
   Principal,

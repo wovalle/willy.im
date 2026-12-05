@@ -183,7 +183,7 @@ export type Collection<
   <const Sel extends Selection<F> = readonly Extract<D, F>[]>(
     input?: CollectionInput<W, F, S, P, Sel>,
   ): Promise<Page<Picked<Row, Sel, D, F, G>, CollectionQuery<W, F, S, P>, P, Meta>>
-  readonly [META]: MethodMeta<z.ZodType, z.ZodType<any>, never>
+  readonly [META]: MethodMeta<z.ZodType, z.ZodType<any>, never, never>
 }
 
 const PAGING_NOTE = {
