@@ -1,5 +1,11 @@
 # @willyim/kit
 
+## 0.16.0
+
+### Minor Changes
+
+- b2dfe1d: Rate limits take the request's bindings from the context: the context builder returns them in `rateLimits`, like any other dependency, instead of `createApp({ rateLimits })` holding a module-level object. Apps and tests no longer import `cloudflare:workers` for it, and each request spends its own bindings. Limits are on when the context has the field, and a binding missing from it throws. `createApp`'s `rateLimits` is removed; `rateLimitKey` stays.
+
 ## 0.15.0
 
 ### Minor Changes
