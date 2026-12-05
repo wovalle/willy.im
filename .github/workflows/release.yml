@@ -31,7 +31,18 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
+      # The Version Packages PR is opened and pushed as willyim[bot], not with
+      # GITHUB_TOKEN: GitHub doesn't run workflows for events GITHUB_TOKEN
+      # causes, so that PR never got its CI. Same app kasso's releases use.
+      - uses: actions/create-github-app-token@v2
+        id: app-token
+        with:
+          app-id: ${{ secrets.WILLYIMBOT_APP_ID }}
+          private-key: ${{ secrets.WILLYIMBOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
 
       - uses: actions/setup-node@v4
         with:
@@ -49,6 +60,7 @@ jobs:
       - name: Version PR or publish
         uses: changesets/action@v2
         with:
+          github-token: ${{ steps.app-token.outputs.token }}
           version-script: npm run version-packages
           publish-script: npm run release
           create-github-releases: true
