@@ -188,7 +188,8 @@ logs one `call` line per call ([Logging](#calls-are-logged-by-default)).
 
 Calls from outside (`/api`, `tools()`, MCP) can spend a budget per caller, kept by Cloudflare's
 [Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
-binding: no database, no writes. Each binding fixes its limit and window (10 or 60 s) in `wrangler.jsonc`:
+binding: no database, no writes. Each binding fixes its limit and window (10 or 60 s) in `wrangler.jsonc`.
+A `namespace_id` is shared by every Worker in the account that names it, so give each app its own:
 
 ```jsonc
 "ratelimits": [
