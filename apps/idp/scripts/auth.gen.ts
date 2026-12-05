@@ -32,17 +32,6 @@ const existingUniqueIndexes = {
       fields: {},
       indexes: [{ name: "session_token_unique", fields: ["token"], unique: true }],
     },
-    // Better Auth builds its own rate-limit table after plugin tables and drops
-    // their indexes, so the table is declared here in full instead of through
-    // `rateLimit.storage` (same columns as Better Auth's, plus the named index).
-    rateLimit: {
-      fields: {
-        key: { type: "string", unique: true, required: true },
-        count: { type: "number", required: true },
-        lastRequest: { type: "number", bigint: true, required: true },
-      },
-      indexes: [{ name: "rate_limit_key_unique", fields: ["key"], unique: true }],
-    },
     oauthClient: {
       fields: {},
       indexes: [{ name: "oauth_client_client_id_unique", fields: ["clientId"], unique: true }],

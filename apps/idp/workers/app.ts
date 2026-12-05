@@ -4,41 +4,8 @@ import { createRequestHandler, RouterContextProvider } from "react-router"
 import { appContext } from "../app/context"
 import { serveApi, serveMcp } from "../app/kit.server"
 import { getAppEnv } from "../app/lib/env"
-import { createAuthService, idpAudience } from "../app/lib/auth.server"
-import { allResources, syncResourceRegistry } from "../app/lib/claims.server"
-import type { BaseServiceContext } from "../app/lib/services"
-
-const AUDIENCE_TTL_MS = 60_000
-let audienceCache: { at: number; value: string[] } | null = null
-
-/** Every host the IdP answers on, as its own audience (`<origin>/auth`). */
-function idpAudiences() {
-  const extra = getAppEnv("IDP_EXTRA_DOMAINS")
-    .split(",")
-    .map((h) => h.trim().toLowerCase())
-    .filter(Boolean)
-    .map((h) => `https://${h}`)
-  return [new URL(getAppEnv("BETTER_AUTH_URL")).origin, ...extra].map(idpAudience)
-}
-
-/**
- * Resource URIs from every application, memoised per isolate for a minute.
- * Each refresh also disables `oauth_resource` rows no app declares any more.
- */
-async function cachedAudiences(ctx: Pick<BaseServiceContext, "db">) {
-  const now = Date.now()
-  if (audienceCache && now - audienceCache.at < AUDIENCE_TTL_MS) return audienceCache.value
-  try {
-    const value = await allResources(ctx.db)
-    await syncResourceRegistry(ctx.db, [...idpAudiences(), ...value])
-    audienceCache = { at: now, value }
-    return value
-  } catch {
-    // A failed load must not take the whole IdP down with it; the previous
-    // list (or none) stands until the next request.
-    return audienceCache?.value ?? []
-  }
-}
+import { createAuthService } from "../app/lib/auth.server"
+import { signInRateLimited } from "../app/lib/sign-in-limits.server"
 import { createBaseContext } from "../app/lib/services"
 import { sentryOptions } from "../app/lib/error-reporting.server"
 import { trackRequest } from "../app/lib/luchy.server"
@@ -55,11 +22,11 @@ const handler = {
     const url = new URL(request.url)
     const requestId = crypto.randomUUID().slice(0, 8)
 
+    // Before anything reads the database: a refused sign-in costs nothing.
+    const limited = await signInRateLimited(request, env)
+    if (limited) return limited
+
     const baseCtx = createBaseContext(env.db, { requestId })
-    // The token endpoint's valid audiences — every resource URI a registered
-    // application declares. Cached across requests in this isolate; a newly
-    // registered resource is usable within AUDIENCE_TTL_MS.
-    const audiences = await cachedAudiences(baseCtx)
     baseCtx.logger.debug("request.start", {
       method: request.method,
       path: url.pathname,
@@ -69,7 +36,7 @@ const handler = {
 
     // Host-aware: a request on a vanity IdP domain (IDP_EXTRA_DOMAINS)
     // gets that host as issuer/cookies/passkey RP.
-    const auth = createAuthService(baseCtx, request.url, { audiences })
+    const auth = createAuthService(baseCtx, request.url)
     // Listing tokens are signed for the canonical issuer regardless of which
     // vanity host served the request: an app verifies `iss` against one value.
     const resources = createResourceLister({

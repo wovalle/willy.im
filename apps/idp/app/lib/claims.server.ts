@@ -169,24 +169,52 @@ export async function appForResource(
   return null
 }
 
-/** Every resource URI any application declares — the token endpoint's valid audiences. */
+/**
+ * Every resource URI a registered application declares. A client that
+ * registered itself (RFC 7591, anonymously) has no `app` in its metadata, and
+ * whatever it says never becomes a valid audience.
+ */
 export async function allResources(db: BaseServiceContext["db"]): Promise<string[]> {
   const rows = await db.select({ metadata: schema.oauthClient.metadata }).from(schema.oauthClient)
-  return [...new Set(rows.flatMap((row) => parseAppMetadata(row.metadata).resources))]
+  return [
+    ...new Set(
+      rows.flatMap((row) => {
+        const meta = parseAppMetadata(row.metadata)
+        return meta.app ? meta.resources : []
+      }),
+    ),
+  ]
+}
+
+/** The IdP's own audience on each host it answers on (`<origin>/auth`). */
+export function idpAudiences(getAppEnv: BaseServiceContext["getAppEnv"]): string[] {
+  const extra = getAppEnv("IDP_EXTRA_DOMAINS")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean)
+    .map((h) => `https://${h}`)
+  return [new URL(getAppEnv("BETTER_AUTH_URL")).origin, ...extra].map((origin) => `${origin}/auth`)
 }
 
 /**
- * Keeps the `oauth_resource` registry in step with the live audience list.
- * Better Auth seeds rows insert-only and never removes them, so a resource an
- * app stopped declaring would stay mintable forever. Disabling (not deleting)
- * blocks new tokens for it while already-issued ones still introspect; a
- * re-declared resource is re-enabled.
+ * Makes `oauth_resource`, where the token endpoint looks up every `resource`,
+ * match what the IdP and its applications declare: the missing ones are added,
+ * the ones nobody declares any more disabled (not deleted, so tokens already
+ * issued for them still introspect), and a re-declared one enabled again.
+ *
+ * Every change goes through here: `applications.update` and `.delete` call it,
+ * and `npm run deploy` registers the IdP's own hosts, which only change with
+ * `IDP_EXTRA_DOMAINS` (scripts/sync-idp-audiences.mjs). Nothing on the request
+ * path reads the applications for this.
  */
-export async function syncResourceRegistry(
-  db: BaseServiceContext["db"],
-  live: string[],
-): Promise<void> {
-  await db
+export async function syncResources(ctx: Pick<BaseServiceContext, "db" | "getAppEnv">): Promise<void> {
+  const live = [...new Set([...idpAudiences(ctx.getAppEnv), ...(await allResources(ctx.db))])]
+  const now = new Date()
+  await ctx.db
+    .insert(schema.oauthResource)
+    .values(live.map((identifier) => ({ id: crypto.randomUUID(), identifier, name: identifier, createdAt: now, updatedAt: now })))
+    .onConflictDoNothing({ target: schema.oauthResource.identifier })
+  await ctx.db
     .update(schema.oauthResource)
     .set({ disabled: notInArray(schema.oauthResource.identifier, live) })
 }
