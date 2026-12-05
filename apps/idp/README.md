@@ -194,3 +194,14 @@ npm run db:migrate --workspace=idp     # apply migrations to the local D1
 
 Bindings and vars are in `wrangler.jsonc`; `app/lib/env.ts` is the parsed,
 validated view of them.
+
+## Deploy
+
+A push to `main` that touches the IdP (or `packages/kit`, `packages/idp-client`)
+deploys it once CI passes: `.github/workflows/deploy-idp.yml` runs the
+migrations, `wrangler deploy`, then registers the IdP's own audience on each
+host in `oauth_resource` (`scripts/sync-idp-audiences.mjs`). It logs
+`oauth_resource` before and after. It needs the repository secret
+`CLOUDFLARE_API_TOKEN` (Workers Scripts and D1, edit). To redeploy without a
+change, run the workflow by hand. `npm run deploy --workspace=idp` does the same
+from a laptop.

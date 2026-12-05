@@ -19,7 +19,7 @@
     // Each needs DNS/TLS: a custom-domain route below (zone on this account),
     // Cloudflare for SaaS, or a Host-preserving reverse proxy.
     // Each host is also an audience in `oauth_resource` (`<origin>/auth`), which
-    // `npm run deploy` registers (scripts/sync-idp-audiences.mjs).
+    // the deploy registers (scripts/sync-idp-audiences.mjs).
     "IDP_EXTRA_DOMAINS": "idp.kasso.do",
     // Discord OAuth, for self-service identity linking (/link/discord). The
     // client id is public (it is in every authorize URL); the secret is a

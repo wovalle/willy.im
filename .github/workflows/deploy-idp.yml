@@ -1,0 +1,71 @@
+name: Deploy the IdP
+
+# Every push to main that touches the IdP, or what it's built from, deploys it
+# once CI passes: migrations, the Worker, then the IdP's own audiences.
+# The IdP is every app's sign-in, so deploys never overlap and never cancel.
+#
+# Needs the repository secret CLOUDFLARE_API_TOKEN: Workers Scripts (edit) and
+# D1 (edit) on the willy.im account. Without it the deploy job fails and
+# nothing changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/idp/**"
+      - "packages/kit/**"
+      - "packages/idp-client/**"
+      - "package-lock.json"
+      - ".github/workflows/deploy-idp.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-idp
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/idp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: d5705803ba3e46be8c7b0566e47ff7d6
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci
+
+      # In the log, to compare with the same query after the deploy.
+      - name: Resources before
+        run: npx wrangler d1 execute db --remote --command "SELECT identifier, disabled FROM oauth_resource ORDER BY identifier"
+
+      - name: Migrate
+        run: npm run db:migrate-prod
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy
+        run: npx wrangler deploy
+
+      # The IdP's audience on each host: they change only with wrangler.jsonc.
+      - name: Register the IdP's hosts
+        run: node scripts/sync-idp-audiences.mjs
+
+      - name: Resources after
+        run: npx wrangler d1 execute db --remote --command "SELECT identifier, disabled FROM oauth_resource ORDER BY identifier"

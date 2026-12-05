@@ -203,7 +203,7 @@ export function idpAudiences(getAppEnv: BaseServiceContext["getAppEnv"]): string
  * issued for them still introspect), and a re-declared one enabled again.
  *
  * Every change goes through here: `applications.update` and `.delete` call it,
- * and `npm run deploy` registers the IdP's own hosts, which only change with
+ * and the deploy registers the IdP's own hosts, which only change with
  * `IDP_EXTRA_DOMAINS` (scripts/sync-idp-audiences.mjs). Nothing on the request
  * path reads the applications for this.
  */

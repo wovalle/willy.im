@@ -2,8 +2,9 @@
 // `oauth_resource`, where the token endpoint looks up every `resource`.
 // Applications' resources are kept by their kit methods (claims.server
 // syncResources); the IdP's hosts only change with BETTER_AUTH_URL and
-// IDP_EXTRA_DOMAINS in wrangler.jsonc, so `npm run deploy` runs this after
-// `wrangler deploy`. Idempotent. `--local` targets the local database.
+// IDP_EXTRA_DOMAINS in wrangler.jsonc, so the deploy runs this after
+// `wrangler deploy` (.github/workflows/deploy-idp.yml, and `npm run deploy` by
+// hand). Idempotent. `--local` targets the local database.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 
