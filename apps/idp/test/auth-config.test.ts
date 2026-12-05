@@ -17,21 +17,20 @@ describe("Better Auth configuration", () => {
   afterEach(() => h.close())
 
   /**
-   * Better Auth defaults rate limiting to `NODE_ENV === "production"`, but the
-   * Worker sets APP_ENV, not NODE_ENV — so the limiter must be turned on
-   * explicitly or it is off in the deployed IdP.
+   * Better Auth turns its limiter on whenever NODE_ENV is "production", and it
+   * kept its counters in D1. The sign-in routes are limited in the worker
+   * instead (lib/sign-in-limits.server.ts), so it stays off whatever NODE_ENV says.
    */
-  it("enables rate limiting regardless of NODE_ENV", async () => {
+  it("keeps Better Auth's own rate limiting off regardless of NODE_ENV", async () => {
     const previous = process.env.NODE_ENV
-    delete process.env.NODE_ENV
+    process.env.NODE_ENV = "production"
     try {
       const auth = createAuthService(h.ctx, "http://localhost:5173")
-      expect((auth.options.rateLimit as { enabled?: boolean }).enabled).toBe(true)
-      // Plugin init (oauth_resource seeding) starts with the service; let it
-      // finish before afterEach closes the database under it.
+      expect((auth.options.rateLimit as { enabled?: boolean }).enabled).toBe(false)
       await auth.$context
     } finally {
-      if (previous !== undefined) process.env.NODE_ENV = previous
+      if (previous === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previous
     }
   })
 

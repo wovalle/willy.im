@@ -18,6 +18,8 @@
     // Vanity IdP hostnames also served by this worker (see docs/custom-domains.md).
     // Each needs DNS/TLS: a custom-domain route below (zone on this account),
     // Cloudflare for SaaS, or a Host-preserving reverse proxy.
+    // Each host is also an audience in `oauth_resource` (`<origin>/auth`), which
+    // the deploy registers (scripts/sync-idp-audiences.mjs).
     "IDP_EXTRA_DOMAINS": "idp.kasso.do",
     // Discord OAuth, for self-service identity linking (/link/discord). The
     // client id is public (it is in every authorize URL); the secret is a
@@ -46,6 +48,13 @@
       // drizzle-kit v1 writes one folder per migration: drizzle/<ts>_<name>/migration.sql
       "migrations_pattern": "drizzle/*/migration.sql",
     },
+  ],
+  // Sign-in with an emailed code (app/lib/sign-in-limits.server.ts). Namespace
+  // ids are per account and shared by every Worker that names them: 2xxx are the
+  // IdP's (kasso uses 1001-1005).
+  "ratelimits": [
+    { "name": "SIGN_IN_EMAIL_LIMIT", "namespace_id": "2001", "simple": { "limit": 3, "period": 60 } },
+    { "name": "SIGN_IN_IP_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
   ],
   "routes": [
     {

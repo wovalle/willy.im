@@ -8,6 +8,7 @@ import {
   generateClientSecret,
   hashClientSecret,
 } from "../lib/client-secret.server"
+import { syncResources } from "../lib/claims.server"
 import { serializeAppMetadata, type AppMetadata, type ResourceTypeDecl } from "../lib/metadata"
 import { firstInvalidRedirectUri } from "../lib/validate"
 import { io } from "./io"
@@ -252,6 +253,7 @@ export const applications = declareService((ctx) => {
             updatedAt: new Date(),
           })
           .where(byClientId(app.clientId))
+        if (resources !== undefined) await syncResources(ctx)
         await ctx.audit.record({
           table: "oauth_client",
           operation: "update",
@@ -272,6 +274,7 @@ export const applications = declareService((ctx) => {
       async () => {
         const { clientId } = await current()
         await ctx.db.delete(schema.oauthClient).where(byClientId(clientId))
+        await syncResources(ctx)
         // Audited against the app key, so the trail survives the row it describes.
         await ctx.audit.record({ table: "oauth_client", operation: "delete", rowId: clientId })
         return { ok: true as const }

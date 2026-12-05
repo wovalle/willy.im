@@ -43,8 +43,6 @@ function renderOtpEmail(baseUrl: string, email: string, otp: string) {
   }
 }
 
-/** The IdP's own audience on one of its hosts: the Better Auth base URL. */
-export const idpAudience = (origin: string) => `${origin}/auth`
 
 /**
  * Builds the auth service for one request. `requestUrl` makes the IdP
@@ -55,21 +53,7 @@ export const idpAudience = (origin: string) => `${origin}/auth`
  * store are shared, so an account works on every domain; sessions and passkeys
  * are per-domain by design (no cross-domain SSO).
  */
-export function createAuthService(
-  context: BaseServiceContext,
-  requestUrl?: string,
-  options: {
-    /**
-     * Every resource URI any application declares (claims.server allResources),
-     * loaded by the worker before this is built. Each one is seeded as an
-     * `oauth_resource` row (RFC 8707); the token endpoint refuses a `resource`
-     * with no enabled row, and the worker disables rows no app declares any
-     * more (syncResourceRegistry), so an access token can only ever be minted
-     * for an audience some registered app actually is.
-     */
-    audiences?: string[]
-  } = {},
-) {
+export function createAuthService(context: BaseServiceContext, requestUrl?: string) {
   const env = context.getAppEnv()
   const isProd = env.APP_ENV === "production"
   const canonical = new URL(env.BETTER_AUTH_URL)
@@ -143,14 +127,11 @@ export function createAuthService(
         ipAddressHeaders: ["cf-connecting-ip"],
       },
     },
-    rateLimit: {
-      // Explicit: Better Auth otherwise defaults `enabled` to `NODE_ENV ===
-      // "production"`, and this Worker sets APP_ENV, not NODE_ENV — so the
-      // limiter would be off in our production. Turn it on regardless of the
-      // ambient NODE_ENV the bundle happens to see.
-      enabled: true,
-      storage: "database",
-    },
+    // Off: it kept its counters in D1, a read and a write on every auth request.
+    // The sign-in routes are limited in the worker instead, on rate limiting
+    // bindings (lib/sign-in-limits.server.ts). Explicit, because Better Auth
+    // otherwise turns it on whenever NODE_ENV is "production".
+    rateLimit: { enabled: false },
     // Better Auth catches whatever an endpoint throws and answers with it: an
     // APIError's own status, or a bare 500 for anything else. Those errors never
     // escape `auth.handler`, so neither React Router nor the worker sees them —
@@ -377,9 +358,11 @@ export function createAuthService(
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultScopes: ["openid", "profile", "email", "offline_access"],
-        // The audiences a token may be minted for: the IdP itself plus every
-        // app-declared resource. Seeded insert-only into `oauth_resource`.
-        resources: [idpAudience(url.origin), ...(options.audiences ?? [])],
+        // The audiences a token may be minted for are the enabled rows of
+        // `oauth_resource`, which claims.server syncResources keeps: the IdP
+        // itself on each host, plus every resource an application declares.
+        // Not listed here, or the plugin would read each one from D1 every
+        // time this (per-request) instance is built.
         // Any client may ask for any registered resource — the claims below are
         // what scope a token to the app that owns it, not a per-client link.
         enforcePerClientResources: false,

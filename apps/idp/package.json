@@ -5,7 +5,7 @@
   "scripts": {
     "build": "react-router build",
     "cf-typegen": "wrangler types",
-    "deploy": "npm run db:migrate-prod && npm run build && wrangler deploy",
+    "deploy": "npm run db:migrate-prod && npm run build && wrangler deploy && node scripts/sync-idp-audiences.mjs",
     "dev": "react-router dev",
     "postinstall": "npm run cf-typegen",
     "preview": "npm run build && vite preview",
