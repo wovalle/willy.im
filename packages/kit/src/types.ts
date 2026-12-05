@@ -93,6 +93,19 @@ export type Hints = {
   idempotent?: boolean
 }
 
+/**
+ * A rate limit: a Cloudflare Workers Rate Limiting binding (`ratelimits` in
+ * `wrangler.jsonc`) has exactly this shape. Its limit and window live in the
+ * binding; kit only asks whether one more call fits.
+ */
+export type Limiter = { limit(options: { key: string }): Promise<{ success: boolean }> }
+
+/** The names of the `Limiter`s in what `createApp({ rateLimits })` returns. */
+export type LimiterNames<E> = {
+  [N in keyof E]: E[N] extends Limiter ? N : never
+}[keyof E] &
+  string
+
 /** Who may call a tool that has a view: the model, the view itself, or both (the default). */
 export type UiVisibility = "model" | "app"
 
@@ -127,6 +140,7 @@ export type Contract<
   I extends SchemaLike | undefined = SchemaLike | undefined,
   O extends SchemaLike | undefined = SchemaLike | undefined,
   V extends string = string,
+  L extends string = string,
 > = {
   /** One line for an agent choosing a method: a verb, and what comes back. */
   summary: string
@@ -149,13 +163,19 @@ export type Contract<
   name?: string
   /** MCP Apps: render the result in one of the app's `views`. */
   ui?: Ui<V>
+  /**
+   * Which rate limit calls from outside (`/api`, tools, MCP) spend: the name of
+   * a binding in what `createApp({ rateLimits })` returns, `false` for none.
+   * Omitted: `KIT_LIMIT`. A name the app doesn't have is a compile error at `createApp`.
+   */
+  rateLimit?: L | false
 }
 
 export const META: unique symbol = Symbol.for("kit.method")
 
 /** What a public method carries for the adapters and discovery. */
-export type MethodMeta<I = unknown, O = unknown, V extends string = string> = {
-  contract: Contract & { input?: I; output?: O; ui?: Ui<V> }
+export type MethodMeta<I = unknown, O = unknown, V extends string = string, L extends string = string> = {
+  contract: Contract & { input?: I; output?: O; ui?: Ui<V>; rateLimit?: L | false }
   /** Set when the service is built. */
   service: string
   method: string
@@ -178,9 +198,15 @@ export type PublicMethod<I = any, O = any, R = any> = {
  * evaluates a body's return type. `PublicMethod<I, O, ReturnType<F>>` would, and
  * services calling each other become circular.
  */
-export type Method<I, O, F extends (...args: any[]) => any, V extends string = never> = {
+export type Method<
+  I,
+  O,
+  F extends (...args: any[]) => any,
+  V extends string = never,
+  L extends string = never,
+> = {
   (...args: CallArgs<I>): Promise<Awaited<ReturnType<F>>>
-  readonly [META]: MethodMeta<I, O, V>
+  readonly [META]: MethodMeta<I, O, V, L>
 }
 
 export type Result<T> =
@@ -277,5 +303,28 @@ type UnknownView<Name extends string, M, K> = M extends { [META]: MethodMeta<any
 export type ViewErrors<S, K> = {
   [G in keyof S & string]: {
     [K2 in keyof Methods<S[G]> & string]: UnknownView<`${G}.${K2}`, Methods<S[G]>[K2], K>
+  }[keyof Methods<S[G]> & string]
+}[keyof S & string]
+
+// One message per method whose `rateLimit` isn't a binding `createApp({ rateLimits })` returns.
+type UnknownLimit<Name extends string, M, K> = M extends {
+  [META]: MethodMeta<any, any, any, infer L>
+}
+  ? [L] extends [never]
+    ? never
+    : // `rateLimit: false` leaves nothing to infer, and L widens to string.
+      string extends L
+      ? never
+      : [L] extends [K]
+      ? never
+      : [K] extends [never]
+        ? `${Name} spends rate limit "${L}", but createApp has no rateLimits`
+        : `${Name} spends rate limit "${L}", which createApp's rateLimits doesn't return`
+  : never
+
+/** Checked at `createApp`, like `ViewErrors`. */
+export type LimitErrors<S, K> = {
+  [G in keyof S & string]: {
+    [K2 in keyof Methods<S[G]> & string]: UnknownLimit<`${G}.${K2}`, Methods<S[G]>[K2], K>
   }[keyof Methods<S[G]> & string]
 }[keyof S & string]

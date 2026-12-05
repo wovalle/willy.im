@@ -159,6 +159,7 @@ method({
 
 ### Errors
 
+- A call over its rate limit gets a 429 with `Retry-After` ([Rate limits](#rate-limits)).
 - `fail(400 | 401 | 403 | 404 | 409 | 422 | 502, message)` throws a JSON `Response`. React Router
   renders it, `/api` returns it as is, `tools()` and MCP turn it into a failure with that message.
   422: the input parses but names something that doesn't exist (an unknown scope); 502: a service
@@ -182,6 +183,42 @@ app; `ctx` is the context `app.context` returned either way. It's awaited before
 returns, so an audit write isn't lost when a Worker's response ends. A method hidden by
 `when` doesn't fire it. If `onCall` throws, the call still succeeds and the error is logged. Without an `onCall`, kit
 logs one `call` line per call ([Logging](#calls-are-logged-by-default)).
+
+### Rate limits
+
+Calls from outside (`/api`, `tools()`, MCP) can spend a budget per caller, kept by Cloudflare's
+[Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+binding: no database, no writes. Each binding fixes its limit and window (10 or 60 s) in `wrangler.jsonc`.
+A `namespace_id` is shared by every Worker in the account that names it, so give each app its own:
+
+```jsonc
+"ratelimits": [
+  { "name": "KIT_LIMIT",  "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+  { "name": "LIMIT_SEND", "namespace_id": "1002", "simple": { "limit": 10,  "period": 60 } }
+]
+```
+
+```ts
+import { env } from "cloudflare:workers"
+
+createApp({ ..., rateLimits: env })
+
+list: method({ ... }, ...)                       // spends KIT_LIMIT
+send: method({ ..., rateLimit: "LIMIT_SEND" }, ...) // spends its own binding
+ping: method({ ..., rateLimit: false }, ...)        // spends nothing
+```
+
+- Names are checked at `createApp`: a `rateLimit` the bindings don't have, a binding that isn't a
+  rate limit, a `rateLimit` without `rateLimits`, or `rateLimits` without `KIT_LIMIT`, is a
+  compile error naming the method.
+- The budget is per caller and per binding: `ctx.actor` (the user or the key), or `"anonymous"`.
+  `` rateLimitKey: (ctx) => ctx.actor ?? `ip:${ctx.ip}` `` changes who a call counts against.
+- It's spent after the permission check, so a denied call costs nothing. Calls from the app
+  itself (`direct`, `internal`) never spend it.
+- Over the budget: a 429 with `Retry-After`, which MCP passes on as "wait, then retry".
+  `onCall` sees it as the call's `error`.
+- Routes that aren't methods (sign-in, webhooks) use the same 429:
+  `` const limited = await rateLimit(env.LIMIT_SIGN_IN, `ip:${ip}`, "sign-in"); if (limited) return limited ``.
 
 ### Calls between operations
 

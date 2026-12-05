@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { getLogger } from "./log.js"
+import { spend, type RateLimits } from "./rate-limit.js"
 import {
   META,
   type CallEvent,
@@ -43,7 +44,8 @@ export function method<
   O extends SchemaLike | undefined = undefined,
   F extends (...args: FnArgs<I>) => any = (...args: FnArgs<I>) => any,
   V extends string = never,
->(contract: Contract<I, O, V>, fn: F): Method<I, O, F, V> {
+  L extends string = never,
+>(contract: Contract<I, O, V, L>, fn: F): Method<I, O, F, V, L> {
   const unbound = () => {
     throw new Error("kit: call public methods through ctx.services")
   }
@@ -176,6 +178,7 @@ type Binding = {
   name: string
   onCall: OnCall | undefined
   internal: boolean
+  limits: RateLimits | undefined
 }
 
 const checkOutput = ({ service, name }: Binding, schema: z.ZodType, result: unknown) => {
@@ -189,7 +192,7 @@ const checkOutput = ({ service, name }: Binding, schema: z.ZodType, result: unkn
 
 // Edge calls (`/api`, `tools()`, MCP) return the output checked and stripped; internal ones, the raw value.
 async function run(b: Binding, raw: unknown, edge?: Edge) {
-  const { m, ctx, service, name, onCall, internal } = b
+  const { m, ctx, service, name, onCall, internal, limits } = b
   const { contract } = m[META]
   if (!available(contract, ctx)) throw unknownMethod(`${service}.${name}`)
   const started = performance.now()
@@ -208,6 +211,8 @@ async function run(b: Binding, raw: unknown, edge?: Edge) {
     })
   try {
     if (!internal) requireAccess(ctx.caller, contract.permission)
+    // Only calls from outside spend the limit: a loader or a script calling directly is the app itself.
+    if (edge && limits) await spend(limits, ctx, contract.rateLimit, `${service}.${name}`)
     const input = contract.input && toSchema(contract.input)
     if (input) {
       // Like an empty `/api` body: an object input whose fields are all optional may be omitted.
@@ -234,7 +239,7 @@ async function run(b: Binding, raw: unknown, edge?: Edge) {
 
 /**
  * Binds a method to one context. A call runs, in order: `when`, the permission,
- * the input, the implementation, then `onCall` with the outcome. Only the edges
+ * the rate limit (edge calls only), the input, the implementation, then `onCall` with the outcome. Only the edges
  * check the output, between the implementation and `onCall`, and strip it to the
  * contract; in-process callers get the implementation's value as is.
  *
@@ -250,8 +255,9 @@ export function bind(
   name: string,
   onCall: OnCall | undefined,
   internal: boolean,
+  limits?: RateLimits,
 ): PublicMethod {
-  const b: Binding = { m, ctx, service, name, onCall, internal }
+  const b: Binding = { m, ctx, service, name, onCall, internal, limits }
   const bound = Object.assign((raw?: unknown) => run(b, raw), {
     [META]: { contract: m[META].contract, service, method: name },
   })

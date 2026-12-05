@@ -3,6 +3,7 @@ import { defaultLogApp } from "./log.js"
 import { logCall, type OnCall } from "./method.js"
 import type { PermissionsResult } from "./permissions.js"
 import { lazyOf, resolveLazy } from "./lazy.js"
+import type { RateLimits } from "./rate-limit.js"
 import { bindService, linkViews, type Factory } from "./registry.js"
 import type {
   CallEvent,
@@ -10,6 +11,9 @@ import type {
   ContextInput,
   ContractErrors,
   KitFields,
+  LimiterNames,
+  LimitErrors,
+  Limiter,
   Principal,
   View,
   ViewErrors,
@@ -68,7 +72,19 @@ type ViewCheck<S, V> = [ViewErrors<S, keyof V>] extends [never]
   ? unknown
   : { "kit: unknown view": ViewErrors<S, keyof V> }
 
-type AppConfig<A extends unknown[], B, S, V = Record<string, View>> = {
+// And for a method whose `rateLimit` isn't a binding `rateLimits` returns.
+type LimitCheck<S, E> = [LimitErrors<S, LimiterNames<E>>] extends [never]
+  ? unknown
+  : { "kit: unknown rate limit": LimitErrors<S, LimiterNames<E>> }
+
+// `rateLimits` must return the default every method without its own spends.
+type DefaultLimitCheck<E> = [keyof E] extends [never]
+  ? unknown
+  : E extends { KIT_LIMIT: Limiter }
+    ? unknown
+    : { "kit: rateLimits returns no KIT_LIMIT binding": "add a KIT_LIMIT ratelimits binding to wrangler.jsonc" }
+
+type AppConfig<A extends unknown[], B, S, V = Record<string, View>, E = {}> = {
   /** The app's name: the title of its OpenAPI document and llms.txt, and the MCP server name. */
   name?: string
   /** One paragraph for discovery: what the app is for. */
@@ -93,6 +109,16 @@ type AppConfig<A extends unknown[], B, S, V = Record<string, View>> = {
    * `ui: { view }`; MCP serves each as `ui://<name>/<view>`.
    */
   views?: V
+  /**
+   * Rate limits for calls from outside (`/api`, tools, MCP): the object holding
+   * the app's `ratelimits` bindings, on Workers `import { env } from "cloudflare:workers"`.
+   * Every such call spends one of `KIT_LIMIT`, or of the binding its method names
+   * in `rateLimit`. Calls from the app itself (`direct`, `internal`) never count.
+   * Omitted: no limits.
+   */
+  rateLimits?: E
+  /** Who a call counts against. Omitted: `ctx.actor` (the user or key), or `"anonymous"`. */
+  rateLimitKey?: (ctx: KitFields & B) => string
 }
 
 /**
@@ -110,10 +136,27 @@ export function createApp<
   B,
   S extends Record<string, Factory>,
   V extends Record<string, View> = {},
->(config: AppConfig<A, B, S, V> & ContractCheck<S> & OwnFieldsCheck<B> & ViewCheck<S, V>) {
+  E extends object = {},
+>(
+  config: AppConfig<A, B, S, V, E> &
+    ContractCheck<S> &
+    OwnFieldsCheck<B> &
+    ViewCheck<S, V> &
+    LimitCheck<S, E> &
+    DefaultLimitCheck<E>,
+) {
+  const limits: RateLimits | undefined = config.rateLimits && {
+    limiters: config.rateLimits,
+    key: config.rateLimitKey ?? ((ctx) => ctx.actor ?? "anonymous"),
+  }
   const app: App<
     A,
-    AppConfig<A, B, S, V> & ContractCheck<S> & OwnFieldsCheck<B> & ViewCheck<S, V>
+    AppConfig<A, B, S, V, E> &
+      ContractCheck<S> &
+      OwnFieldsCheck<B> &
+      ViewCheck<S, V> &
+      LimitCheck<S, E> &
+      DefaultLimitCheck<E>
   > = {
     config,
     context: async (principal, tenantId, ...args) => {
@@ -130,6 +173,7 @@ export function createApp<
         inner,
         ctx,
         onCall: (config.onCall as OnCall | undefined) ?? logCall,
+        limits,
         built: new Map(),
         building: new Set(),
       }
@@ -153,6 +197,7 @@ type Shared = {
   inner: object
   ctx: unknown
   onCall: OnCall | undefined
+  limits: RateLimits | undefined
   built: Map<string, object>
   building: Set<string>
 }
@@ -198,7 +243,14 @@ function lazyService(name: string): PropertyDescriptor {
         const { shared, internal } = views.get(services)!
         const lazy = lazyOf(shared.factories[name])
         if (lazy && !lazy.resolved) return pending(services, name, lazy)
-        const service = bindService(built(shared, name), shared.ctx, name, shared.onCall, internal)
+        const service = bindService(
+          built(shared, name),
+          shared.ctx,
+          name,
+          shared.onCall,
+          internal,
+          shared.limits,
+        )
         setService(services, name, service)
         return service
       },
