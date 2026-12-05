@@ -72,19 +72,22 @@ type ViewCheck<S, V> = [ViewErrors<S, keyof V>] extends [never]
   ? unknown
   : { "kit: unknown view": ViewErrors<S, keyof V> }
 
-// And for a method whose `rateLimit` isn't a binding `rateLimits` returns.
-type LimitCheck<S, E> = [LimitErrors<S, LimiterNames<E>>] extends [never]
-  ? unknown
-  : { "kit: unknown rate limit": LimitErrors<S, LimiterNames<E>> }
+// The limiters the context builder returns in `rateLimits`; none when it returns no such field.
+type RateLimitsOf<B> = B extends { rateLimits: infer R } ? (R extends object ? R : {}) : {}
 
-// `rateLimits` must return the default every method without its own spends.
-type DefaultLimitCheck<E> = [keyof E] extends [never]
+// And for a method whose `rateLimit` isn't a binding the context's `rateLimits` has.
+type LimitCheck<S, B> = [LimitErrors<S, LimiterNames<RateLimitsOf<B>>>] extends [never]
   ? unknown
-  : E extends { KIT_LIMIT: Limiter }
+  : { "kit: unknown rate limit": LimitErrors<S, LimiterNames<RateLimitsOf<B>>> }
+
+// `rateLimits` must have the default every method without its own spends.
+type DefaultLimitCheck<B> = B extends { rateLimits: unknown }
+  ? RateLimitsOf<B> extends { KIT_LIMIT: Limiter }
     ? unknown
-    : { "kit: rateLimits returns no KIT_LIMIT binding": "add a KIT_LIMIT ratelimits binding to wrangler.jsonc" }
+    : { "kit: the context's rateLimits has no KIT_LIMIT": "add a KIT_LIMIT ratelimits binding to wrangler.jsonc and to rateLimits" }
+  : unknown
 
-type AppConfig<A extends unknown[], B, S, V = Record<string, View>, E = {}> = {
+type AppConfig<A extends unknown[], B, S, V = Record<string, View>> = {
   /** The app's name: the title of its OpenAPI document and llms.txt, and the MCP server name. */
   name?: string
   /** One paragraph for discovery: what the app is for. */
@@ -110,14 +113,9 @@ type AppConfig<A extends unknown[], B, S, V = Record<string, View>, E = {}> = {
    */
   views?: V
   /**
-   * Rate limits for calls from outside (`/api`, tools, MCP): the object holding
-   * the app's `ratelimits` bindings, on Workers `import { env } from "cloudflare:workers"`.
-   * Every such call spends one of `KIT_LIMIT`, or of the binding its method names
-   * in `rateLimit`. Calls from the app itself (`direct`, `internal`) never count.
-   * Omitted: no limits.
+   * Who a call counts against when the context has `rateLimits`. Omitted:
+   * `ctx.actor` (the user or key), or `"anonymous"`.
    */
-  rateLimits?: E
-  /** Who a call counts against. Omitted: `ctx.actor` (the user or key), or `"anonymous"`. */
   rateLimitKey?: (ctx: KitFields & B) => string
 }
 
@@ -136,27 +134,23 @@ export function createApp<
   B,
   S extends Record<string, Factory>,
   V extends Record<string, View> = {},
-  E extends object = {},
 >(
-  config: AppConfig<A, B, S, V, E> &
+  config: AppConfig<A, B, S, V> &
     ContractCheck<S> &
     OwnFieldsCheck<B> &
     ViewCheck<S, V> &
-    LimitCheck<S, E> &
-    DefaultLimitCheck<E>,
+    LimitCheck<S, NoInfer<B>> &
+    DefaultLimitCheck<NoInfer<B>>,
 ) {
-  const limits: RateLimits | undefined = config.rateLimits && {
-    limiters: config.rateLimits,
-    key: config.rateLimitKey ?? ((ctx) => ctx.actor ?? "anonymous"),
-  }
+  const limits: RateLimits = { key: config.rateLimitKey ?? ((ctx) => ctx.actor ?? "anonymous") }
   const app: App<
     A,
-    AppConfig<A, B, S, V, E> &
+    AppConfig<A, B, S, V> &
       ContractCheck<S> &
       OwnFieldsCheck<B> &
       ViewCheck<S, V> &
-      LimitCheck<S, E> &
-      DefaultLimitCheck<E>
+      LimitCheck<S, NoInfer<B>> &
+      DefaultLimitCheck<NoInfer<B>>
   > = {
     config,
     context: async (principal, tenantId, ...args) => {
@@ -197,7 +191,7 @@ type Shared = {
   inner: object
   ctx: unknown
   onCall: OnCall | undefined
-  limits: RateLimits | undefined
+  limits: RateLimits
   built: Map<string, object>
   building: Set<string>
 }

@@ -100,7 +100,7 @@ export type Hints = {
  */
 export type Limiter = { limit(options: { key: string }): Promise<{ success: boolean }> }
 
-/** The names of the `Limiter`s in what `createApp({ rateLimits })` returns. */
+/** The names of the `Limiter`s in an object of rate limit bindings. */
 export type LimiterNames<E> = {
   [N in keyof E]: E[N] extends Limiter ? N : never
 }[keyof E] &
@@ -165,7 +165,7 @@ export type Contract<
   ui?: Ui<V>
   /**
    * Which rate limit calls from outside (`/api`, tools, MCP) spend: the name of
-   * a binding in what `createApp({ rateLimits })` returns, `false` for none.
+   * a binding in the context's `rateLimits`, `false` for none.
    * Omitted: `KIT_LIMIT`. A name the app doesn't have is a compile error at `createApp`.
    */
   rateLimit?: L | false
@@ -306,7 +306,7 @@ export type ViewErrors<S, K> = {
   }[keyof Methods<S[G]> & string]
 }[keyof S & string]
 
-// One message per method whose `rateLimit` isn't a binding `createApp({ rateLimits })` returns.
+// One message per method whose `rateLimit` isn't a binding of the context's `rateLimits`.
 type UnknownLimit<Name extends string, M, K> = M extends {
   [META]: MethodMeta<any, any, any, infer L>
 }
@@ -318,8 +318,8 @@ type UnknownLimit<Name extends string, M, K> = M extends {
       : [L] extends [K]
       ? never
       : [K] extends [never]
-        ? `${Name} spends rate limit "${L}", but createApp has no rateLimits`
-        : `${Name} spends rate limit "${L}", which createApp's rateLimits doesn't return`
+        ? `${Name} spends rate limit "${L}", but the context returns no rateLimits`
+        : `${Name} spends rate limit "${L}", which the context's rateLimits doesn't have`
   : never
 
 /** Checked at `createApp`, like `ViewErrors`. */

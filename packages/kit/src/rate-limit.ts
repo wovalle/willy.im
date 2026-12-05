@@ -34,9 +34,8 @@ export async function rateLimit(limiter: Limiter, key: string, what = "this endp
   return success ? null : rateLimited(what)
 }
 
-/** What a bound method needs to spend its limit: `createApp`'s `rateLimits` and `rateLimitKey`. */
+/** How a bound method finds who a call counts against: `createApp`'s `rateLimitKey`. */
 export type RateLimits = {
-  limiters: object
   key: (ctx: any) => string
 }
 
@@ -45,22 +44,23 @@ const isLimiter = (value: unknown): value is Limiter =>
 
 /**
  * Spends one call of a method's limit (`contract.rateLimit`, `KIT_LIMIT` when
- * omitted) for the caller, or throws the 429. A binding the app's `rateLimits`
- * doesn't return is a deployment mistake, not the caller's: it throws, so it
- * surfaces at once instead of leaving the method unlimited.
+ * omitted) for the caller, or throws the 429. Limits are on when the context
+ * has a `rateLimits` field, the request's bindings. They fail closed: a field
+ * whose binding is missing throws, so a deployment mistake surfaces at once
+ * instead of leaving the method unlimited.
  */
 export async function spend(
   limits: RateLimits,
-  ctx: unknown,
+  ctx: object,
   name: string | false | undefined,
   what: string,
 ) {
-  if (name === false) return
+  if (name === false || !("rateLimits" in ctx)) return
   const binding = name ?? "KIT_LIMIT"
-  const limiter = (limits.limiters as Record<string, unknown>)[binding]
+  const limiter = ((ctx as { rateLimits?: Record<string, unknown> }).rateLimits ?? {})[binding]
   if (!isLimiter(limiter))
     throw new Error(
-      `kit: ${what} spends rate limit "${binding}", which rateLimits doesn't return; add the binding to wrangler.jsonc`,
+      `kit: ${what} spends rate limit "${binding}", which the context's rateLimits doesn't have; add the binding to wrangler.jsonc`,
     )
   const limited = await rateLimit(limiter, `${binding}:${limits.key(ctx)}`, what)
   if (limited) throw limited

@@ -198,25 +198,34 @@ A `namespace_id` is shared by every Worker in the account that names it, so give
 ]
 ```
 
+The context builder returns the request's bindings in `rateLimits`, like any other dependency.
+Pass only the limiters, not the whole `env`:
+
 ```ts
-import { env } from "cloudflare:workers"
+const context = (kit: ContextInput, deps: { env: Env }) => ({
+  ...,
+  rateLimits: { KIT_LIMIT: deps.env.KIT_LIMIT, LIMIT_SEND: deps.env.LIMIT_SEND },
+})
 
-createApp({ ..., rateLimits: env })
-
-list: method({ ... }, ...)                       // spends KIT_LIMIT
-send: method({ ..., rateLimit: "LIMIT_SEND" }, ...) // spends its own binding
-ping: method({ ..., rateLimit: false }, ...)        // spends nothing
+list: method({ ... }, ...)                           // spends KIT_LIMIT
+send: method({ ..., rateLimit: "LIMIT_SEND" }, ...)  // spends its own binding
+ping: method({ ..., rateLimit: false }, ...)         // spends nothing
 ```
 
-- Names are checked at `createApp`: a `rateLimit` the bindings don't have, a binding that isn't a
-  rate limit, a `rateLimit` without `rateLimits`, or `rateLimits` without `KIT_LIMIT`, is a
-  compile error naming the method.
+- Names are checked at `createApp`: a `rateLimit` the context's `rateLimits` doesn't have, a
+  binding that isn't a rate limit, a `rateLimit` without `rateLimits`, or `rateLimits` without
+  `KIT_LIMIT`, is a compile error naming the method. Declare the context builder on its own, or
+  type its parameters: an inline one left for `createApp` to type is inferred too late for the check.
+- Limits are on when the context has a `rateLimits` field, and fail closed: a binding missing from
+  it throws instead of leaving the method unlimited. A context without the field limits nothing.
 - The budget is per caller and per binding: `ctx.actor` (the user or the key), or `"anonymous"`.
   `` rateLimitKey: (ctx) => ctx.actor ?? `ip:${ctx.ip}` `` changes who a call counts against.
 - It's spent after the permission check, so a denied call costs nothing. Calls from the app
   itself (`direct`, `internal`) never spend it.
 - Over the budget: a 429 with `Retry-After`, which MCP passes on as "wait, then retry".
   `onCall` sees it as the call's `error`.
+- The binding counts approximately and per Cloudflare location: it stops bursts, not exact counts.
+  Quotas ("500 a day") need a Durable Object, which fits the same `Limiter` shape.
 - Routes that aren't methods (sign-in, webhooks) use the same 429:
   `` const limited = await rateLimit(env.LIMIT_SIGN_IN, `ip:${ip}`, "sign-in"); if (limited) return limited ``.
 
