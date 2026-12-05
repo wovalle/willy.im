@@ -54,7 +54,7 @@
   // IdP's (kasso uses 1001-1005).
   "ratelimits": [
     { "name": "SIGN_IN_EMAIL_LIMIT", "namespace_id": "2001", "simple": { "limit": 3, "period": 60 } },
-    { "name": "SIGN_IN_IP_LIMIT", "namespace_id": "2002", "simple": { "limit": 10, "period": 60 } },
+    { "name": "SIGN_IN_IP_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
   ],
   "routes": [
     {

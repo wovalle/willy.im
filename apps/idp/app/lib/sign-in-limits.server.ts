@@ -9,8 +9,9 @@ import { rateLimit, type Limiter } from "@willyim/kit"
  *
  *   - SIGN_IN_EMAIL_LIMIT: codes sent to one address. A person asks for one,
  *     maybe a resend; a loop aimed at someone's inbox is refused.
- *   - SIGN_IN_IP_LIMIT: sends and verifies from one connecting IP. With 3
- *     guesses per code, it caps guessing at a few a minute.
+ *   - SIGN_IN_IP_LIMIT: sends and verifies from one connecting IP, 30 a
+ *     minute: a whole office behind one address signing in at nine still
+ *     fits, a script guessing codes doesn't (each code dies after 3 guesses).
  *
  * The worker runs this for every host, so vanity domains are covered too.
  * Without the bindings (tests, `npm run dev`) nothing is limited.
