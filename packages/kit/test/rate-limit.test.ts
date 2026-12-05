@@ -44,14 +44,18 @@ const notes = declareService(() => ({
   ),
 }))
 
+const plain = declareService(() => ({
+  hi: method({ summary: "Hi.", permission: "notes:read", output: { ok: z.boolean() } }, async () => ({ ok: true })),
+}))
+
 function setup(budgets = { general: 2, send: 1 }) {
-  const env = { KIT_LIMIT: binding(budgets.general), LIMIT_SEND: binding(budgets.send), OTHER: "not a limiter" }
+  const env = { KIT_LIMIT: binding(budgets.general), LIMIT_SEND: binding(budgets.send) }
   const events: CallEvent<any>[] = []
   const app = createApp({
     auth,
-    context: () => ({ env }),
+    // The request's own bindings, the way an app passes its deps.
+    context: () => ({ rateLimits: env }),
     services: { notes },
-    rateLimits: env,
     onCall: (e) => {
       events.push(e)
     },
@@ -130,10 +134,9 @@ describe("rate limits", () => {
   test("a binding rateLimits doesn't return fails loudly instead of leaving the method unlimited", async () => {
     const app = createApp({
       auth,
-      context: () => ({}),
-      services: { notes },
       // Typed as having LIMIT_SEND, which the deployment forgot.
-      rateLimits: { KIT_LIMIT: binding(5) } as unknown as { KIT_LIMIT: Limiter; LIMIT_SEND: Limiter },
+      context: () => ({ rateLimits: { KIT_LIMIT: binding(5) } as unknown as { KIT_LIMIT: Limiter; LIMIT_SEND: Limiter } }),
+      services: { notes },
     })
     const ctx = await app.context(user("user:a"), null)
     await expect(
@@ -148,14 +151,43 @@ describe("rate limits", () => {
     }))
     const app = createApp({
       auth,
-      context: () => ({ env, ip: "203.0.113.9" }),
+      context: () => ({ rateLimits: env, ip: "203.0.113.9" }),
       services: { open },
-      rateLimits: env,
       rateLimitKey: (ctx) => ctx.actor ?? `ip:${ctx.ip}`,
     })
     const ctx = await app.context(user("user:a"), null)
     await app.handle(new Request("https://app.test/api/open.hi", { method: "POST" }), ctx)
     expect(env.KIT_LIMIT.keys).toEqual(["KIT_LIMIT:user:a"])
+  })
+
+  test("a context without rateLimits limits nothing; with it, a missing KIT_LIMIT fails closed", async () => {
+    const free = createApp({ auth, context: () => ({}), services: { open: plain } })
+    const ctx = await free.context(user("user:a"), null)
+    expect((await free.handle(new Request("https://app.test/api/open.hi", { method: "POST" }), ctx))!.status).toBe(200)
+
+    // A context path that sets the field but lost the binding (an environment without it).
+    const broken = createApp({
+      auth,
+      context: () => ({ rateLimits: {} as { KIT_LIMIT: Limiter } }),
+      services: { open: plain },
+    })
+    const bctx = await broken.context(user("user:a"), null)
+    await expect(
+      broken.handle(new Request("https://app.test/api/open.hi", { method: "POST" }), bctx),
+    ).rejects.toThrow(/KIT_LIMIT/)
+  })
+
+  test("each request spends its own bindings", async () => {
+    const app = createApp({
+      auth,
+      context: (_kit, deps: { env: { KIT_LIMIT: Limiter } }) => ({ rateLimits: deps.env }),
+      services: { open: plain },
+    })
+    const first = { KIT_LIMIT: binding(5) }
+    const second = { KIT_LIMIT: binding(5) }
+    await app.handle(new Request("https://app.test/api/open.hi", { method: "POST" }), await app.context(user("user:a"), null, { env: first }))
+    await app.handle(new Request("https://app.test/api/open.hi", { method: "POST" }), await app.context(user("user:a"), null, { env: second }))
+    expect([first.KIT_LIMIT.keys.length, second.KIT_LIMIT.keys.length]).toEqual([1, 1])
   })
 
   test("rateLimit() guards routes that aren't kit methods", async () => {
