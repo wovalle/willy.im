@@ -4,6 +4,7 @@ import { Resend } from "resend"
 import * as schema from "../db/schema"
 import { BRAND } from "./brand"
 import type { BaseServiceContext } from "./services"
+import { setWorkspaceMembership, workspaceInApp } from "./workspaces.server"
 
 /** Normalize an email for storage and matching (the invite↔user join key). */
 export function normalizeEmail(email: string): string {
@@ -33,7 +34,8 @@ export async function getInvitationByToken(ctx: BaseServiceContext, token: strin
 /**
  * The canonical INVITED → MEMBER conversion. Called on every new session: any
  * pending invitation whose email matches the (verified) signed-in user becomes
- * an application_member, and the invitation row is deleted. Idempotent.
+ * an application_member (and a member of the invitation's workspace, when it
+ * names one), and the invitation row is deleted. Idempotent.
  */
 export async function claimInvitationsForUser(
   ctx: BaseServiceContext,
@@ -65,11 +67,30 @@ export async function claimInvitationsForUser(
         productPermissions: inv.productPermissions ?? [],
       })
       .onConflictDoNothing()
+    await joinInvitedWorkspace(ctx, inv, user.id)
     await ctx.db
       .delete(schema.applicationInvitation)
       .where(eq(schema.applicationInvitation.id, inv.id))
   }
   ctx.logger.info("invites.claimed", { userId: user.id, count: invites.length })
+}
+
+/** The invitation's workspace, if it names one that still belongs to its app. */
+async function joinInvitedWorkspace(
+  ctx: BaseServiceContext,
+  inv: schema.ApplicationInvitation,
+  userId: string,
+) {
+  if (!inv.workspaceId) return
+  const workspace = await workspaceInApp(ctx.db, inv.applicationId, inv.workspaceId)
+  if (!workspace) {
+    ctx.logger.warn("invites.workspace_gone", {
+      app: inv.applicationId,
+      workspaceId: inv.workspaceId,
+    })
+    return
+  }
+  await setWorkspaceMembership(ctx, { workspace, userId, role: inv.workspaceRole ?? "member" })
 }
 
 function renderInviteEmail(baseUrl: string, app: string, role: string, token: string) {

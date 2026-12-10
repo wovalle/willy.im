@@ -117,6 +117,11 @@ type Intent = (ctx: Context, form: FormData) => Promise<ActionData | Response>
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 const list = (form: FormData, name: string) => form.getAll(name).map(String).filter(Boolean)
 const roleOf = (form: FormData) => (text(form, "role") === "admin" ? "admin" : "member")
+const workspaceRoleOf = (form: FormData) => {
+  const role = text(form, "workspaceRole")
+  if (role === "owner" || role === "admin") return role
+  return "member"
+}
 /** The method's refusal for the form to show, or `ok`. */
 const done = async (call: Promise<unknown>, ok: string, field?: string) => {
   const res = await attempt(() => call, field)
@@ -196,6 +201,8 @@ const intents: Record<string, Intent> = {
           role: roleOf(form),
           permissions: list(form, "permissions"),
           productPermissions: list(form, "productPermissions"),
+          workspaceId: text(form, "workspaceId") || undefined,
+          workspaceRole: workspaceRoleOf(form),
         }),
       "invite-email",
     )
@@ -510,6 +517,8 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               catalog={catalog}
               clientId={application.clientId}
               resourceTypes={application.resourceTypes}
+              // Joining a workspace needs member:manage, like workspace_members.set.
+              workspaces={canManageMembers ? workspaces : []}
             />
           ) : null}
 
@@ -1313,12 +1322,14 @@ function InviteMemberForm({
   catalog,
   clientId,
   resourceTypes,
+  workspaces,
 }: {
   busy: boolean
   error: string | null
   catalog: string[]
   clientId: string
   resourceTypes: ResourceTypeDecl[]
+  workspaces: { id: string; name: string }[]
 }) {
   const [role, setRole] = useState<AppRole>("member")
   return (
@@ -1353,6 +1364,41 @@ function InviteMemberForm({
             <option value="admin">admin</option>
           </select>
         </div>
+        {workspaces.length > 0 ? (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="invite-workspace">Workspace</Label>
+              <select
+                id="invite-workspace"
+                name="workspaceId"
+                defaultValue=""
+                disabled={busy}
+                className={selectClass}
+              >
+                <option value="">none</option>
+                {workspaces.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="invite-workspace-role">Workspace role</Label>
+              <select
+                id="invite-workspace-role"
+                name="workspaceRole"
+                defaultValue="member"
+                disabled={busy}
+                className={selectClass}
+              >
+                <option value="member">member</option>
+                <option value="admin">admin</option>
+                <option value="owner">owner</option>
+              </select>
+            </div>
+          </>
+        ) : null}
         <Button type="submit" disabled={busy}>
           {busy ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

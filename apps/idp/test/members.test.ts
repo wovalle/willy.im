@@ -3,15 +3,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import * as schema from "../app/db/schema"
 import { listAuditForApp } from "../app/lib/audit.server"
+import { workspaceClaimsFor } from "../app/lib/claims.server"
 import type { IdpPrincipal } from "../app/lib/caller.server"
 import { claimInvitationsForUser } from "../app/lib/members.server"
 import { APP_PERMISSIONS } from "../app/lib/permissions"
 import type { ResourceLister } from "../app/lib/resources.server"
 import {
+  addWorkspaceMember,
   bootstrapAdminKey,
   createApplication,
   createMember,
   createUser,
+  createWorkspace,
   failureOf,
   kitContext,
   memberPrincipal,
@@ -277,6 +280,132 @@ describe("members.invite and invitations", () => {
     expect((await memberRow(h, "acme", existing.id))!.productPermissions).toEqual([
       "kirby:thread:t_1",
     ])
+  })
+})
+
+/**
+ * An invitation can name a workspace of the app: the invitee lands in it in
+ * the same step that makes them a member, so an app that refuses sign-in on an
+ * empty workspaces claim lets them in on their first try.
+ */
+describe("members.invite with a workspace", () => {
+  let h: TestHarness
+  let ws: { id: string; slug: string }
+  let manager: IdpPrincipal
+
+  beforeEach(async () => {
+    h = createTestHarness()
+    await createApplication(h.ctx, { app: "acme", permissions: ["invoices:read"] })
+    await createApplication(h.ctx, { app: "other" })
+    ws = await createWorkspace(h.ctx, { app: "acme", slug: "acme-hq" })
+    const admin = await createUser(h.ctx, { email: "admin@acme.test" })
+    manager = memberPrincipal(admin.id, "acme", ["member:invite", "member:manage", "member:read"])
+  })
+  afterEach(() => h.close())
+
+  const invite = async (
+    input: { email: string; workspaceId?: string; workspaceRole?: "owner" | "admin" | "member" },
+    as: IdpPrincipal = manager,
+  ) =>
+    (await servicesOf(h, as)).members.invite({
+      role: "member",
+      permissions: [],
+      productPermissions: [],
+      workspaceRole: "member",
+      ...input,
+    })
+
+  it("keeps the workspace on the invitation, and claiming it on first sign-in makes both memberships", async () => {
+    expect(await invite({ email: "new@acme.test", workspaceId: ws.id, workspaceRole: "admin" })).toEqual({
+      result: "invited",
+    })
+    expect((await (await servicesOf(h, manager)).invitations.list()).invitations).toEqual([
+      expect.objectContaining({ email: "new@acme.test", workspaceId: ws.id, workspaceRole: "admin" }),
+    ])
+
+    const user = await createUser(h.ctx, { email: "new@acme.test" })
+    await claimInvitationsForUser(h.ctx, { id: user.id, email: user.email })
+
+    expect(await memberRow(h, "acme", user.id)).not.toBeNull()
+    expect(await workspaceClaimsFor(h.ctx.db, user.id, "acme")).toEqual([
+      expect.objectContaining({ id: ws.id, slug: "acme-hq", role: "admin" }),
+    ])
+  })
+
+  it("leaves one workspace membership when the claim runs twice", async () => {
+    await invite({ email: "new@acme.test", workspaceId: ws.id })
+    const user = await createUser(h.ctx, { email: "new@acme.test" })
+    // Already in the workspace when the invitation is claimed, twice.
+    await addWorkspaceMember(h.ctx, { organizationId: ws.id, userId: user.id })
+
+    await claimInvitationsForUser(h.ctx, { id: user.id, email: user.email })
+    await claimInvitationsForUser(h.ctx, { id: user.id, email: user.email })
+
+    const rows = await h.ctx.db.select().from(schema.member).where(eq(schema.member.userId, user.id))
+    expect(rows).toHaveLength(1)
+  })
+
+  it("re-inviting replaces the workspace, and leaving it out drops it", async () => {
+    const second = await createWorkspace(h.ctx, { app: "acme", slug: "acme-lab" })
+    await invite({ email: "new@acme.test", workspaceId: ws.id })
+    await invite({ email: "new@acme.test", workspaceId: second.id, workspaceRole: "owner" })
+    expect((await (await servicesOf(h, manager)).invitations.list()).invitations).toEqual([
+      expect.objectContaining({ workspaceId: second.id, workspaceRole: "owner" }),
+    ])
+
+    await invite({ email: "new@acme.test" })
+    expect((await (await servicesOf(h, manager)).invitations.list()).invitations).toEqual([
+      expect.objectContaining({ workspaceId: null, workspaceRole: null }),
+    ])
+  })
+
+  it("puts an existing user in the workspace at once, audited", async () => {
+    const known = await createUser(h.ctx, { email: "known@acme.test" })
+    expect(await invite({ email: "known@acme.test", workspaceId: ws.id, workspaceRole: "owner" })).toEqual({
+      result: "added",
+    })
+
+    expect(await memberRow(h, "acme", known.id)).not.toBeNull()
+    expect(await workspaceClaimsFor(h.ctx.db, known.id, "acme")).toEqual([
+      expect.objectContaining({ id: ws.id, role: "owner" }),
+    ])
+    const entries = await listAuditForApp(h.ctx, "acme")
+    expect(entries.map((e) => [e.tableName, e.operation])).toEqual([
+      ["member", "create"],
+      ["application_member", "invite"],
+    ])
+  })
+
+  it("404s another app's workspace and writes nothing", async () => {
+    const foreign = await createWorkspace(h.ctx, { app: "other", slug: "other-hq" })
+    const known = await createUser(h.ctx, { email: "known@acme.test" })
+
+    for (const email of ["new@acme.test", "known@acme.test"]) {
+      expect(await failureOf(invite({ email, workspaceId: foreign.id }))).toEqual({
+        status: 404,
+        error: "No such workspace in acme.",
+      })
+    }
+    expect((await (await servicesOf(h, manager)).invitations.list()).invitations).toHaveLength(0)
+    expect(await memberRow(h, "acme", known.id)).toBeNull()
+  })
+
+  it("refuses a workspace to a caller without member:manage, before looking it up", async () => {
+    const inviter = memberPrincipal("inviter", "acme", ["member:invite", "member:read"])
+    expect((await failureOf(invite({ email: "new@acme.test", workspaceId: ws.id }, inviter))).status).toBe(403)
+    expect((await failureOf(invite({ email: "new@acme.test", workspaceId: "ghost" }, inviter))).status).toBe(403)
+    expect((await (await servicesOf(h, manager)).invitations.list()).invitations).toHaveLength(0)
+  })
+
+  it("still makes the app member when the workspace is gone by sign-in", async () => {
+    await invite({ email: "new@acme.test", workspaceId: ws.id })
+    await h.ctx.db.delete(schema.organization).where(eq(schema.organization.id, ws.id))
+
+    const user = await createUser(h.ctx, { email: "new@acme.test" })
+    await claimInvitationsForUser(h.ctx, { id: user.id, email: user.email })
+
+    expect(await memberRow(h, "acme", user.id)).not.toBeNull()
+    expect(await workspaceClaimsFor(h.ctx.db, user.id, "acme")).toEqual([])
   })
 })
 

@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm"
 
 import * as schema from "../db/schema"
 import { resolveUserByEmail } from "../lib/members.server"
+import { setWorkspaceMembership, workspaceInApp } from "../lib/workspaces.server"
 import { io } from "./io"
 
 /**
@@ -128,19 +129,9 @@ export const workspaces = declareService((ctx) => ({
 }))
 
 export const workspace_members = declareService((ctx) => {
-  /** The workspace if it belongs to this app; another app's is as missing as none. */
   const workspaceOf = async (workspaceId: string) => {
-    const [row] = await ctx.db
-      .select({ id: schema.organization.id, slug: schema.organization.slug })
-      .from(schema.organization)
-      .where(
-        and(
-          eq(schema.organization.id, workspaceId),
-          eq(schema.organization.applicationId, ctx.app),
-        ),
-      )
-      .limit(1)
-    return row ?? fail(404, `No such workspace in ${ctx.app}.`)
+    const workspace = await workspaceInApp(ctx.db, ctx.app, workspaceId)
+    return workspace ?? fail(404, `No such workspace in ${ctx.app}.`)
   }
 
   return {
@@ -171,7 +162,7 @@ export const workspace_members = declareService((ctx) => {
       {
         summary: "Put an existing user in a workspace with a role, or change their role there",
         description:
-          "The user must already exist at the IdP (404 otherwise: invite them to the app first with `members.invite`). Idempotent: the same call twice leaves one membership.",
+          "The user must already exist at the IdP (404 otherwise: invite them with `members.invite` and its `workspaceId`, which puts them here on their first sign-in). Idempotent: the same call twice leaves one membership.",
         permission: "member:manage",
         hints: { idempotent: true },
         ...io("workspace_members.set"),
@@ -179,38 +170,11 @@ export const workspace_members = declareService((ctx) => {
       async ({ workspaceId, email, role }) => {
         const workspace = await workspaceOf(workspaceId)
         const user = await resolveUserByEmail(ctx, email)
-        if (!user) fail(404, `No IdP user with that email. Invite them to ${ctx.app} first (members.invite).`)
-
-        const [existing] = await ctx.db
-          .select({ id: schema.member.id, role: schema.member.role })
-          .from(schema.member)
-          .where(and(eq(schema.member.organizationId, workspace.id), eq(schema.member.userId, user.id)))
-          .limit(1)
-        if (!existing) {
-          const id = crypto.randomUUID()
-          await ctx.db.insert(schema.member).values({
-            id,
-            organizationId: workspace.id,
-            userId: user.id,
-            role,
-            createdAt: new Date(),
-          })
-          await ctx.audit.record({
-            table: "member",
-            operation: "create",
-            rowId: id,
-            after: { workspace: workspace.slug, userId: user.id, role },
-          })
-        } else if (existing.role !== role) {
-          await ctx.db.update(schema.member).set({ role }).where(eq(schema.member.id, existing.id))
-          await ctx.audit.record({
-            table: "member",
-            operation: "update",
-            rowId: existing.id,
-            before: { role: existing.role },
-            after: { role },
-          })
+        if (!user) {
+          fail(404, `No IdP user with that email. Invite them to ${ctx.app} with this workspaceId (members.invite).`)
         }
+
+        await setWorkspaceMembership(ctx, { workspace, userId: user.id, role })
 
         const [person] = await ctx.db
           .select({ name: schema.user.name })
