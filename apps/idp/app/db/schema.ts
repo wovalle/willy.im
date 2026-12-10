@@ -61,6 +61,9 @@ export const applicationInvitation = sqliteTable(
     permissions: text("permissions", { mode: "json" }).$type<string[]>().default([]),
     // Product-permission grants carried to the application_member row on accept.
     productPermissions: text("product_permissions", { mode: "json" }).$type<string[]>().default([]),
+    // A workspace (organization) of the app to join on accept, and the role there.
+    workspaceId: text("workspace_id"),
+    workspaceRole: text("workspace_role", { enum: ["owner", "admin", "member"] }),
     // Unguessable token for the branded accept link. Not the security boundary;
     // conversion is by verified-email match, the token only picks the landing UX.
     token: text("token").notNull(),

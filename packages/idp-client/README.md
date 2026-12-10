@@ -526,6 +526,8 @@ helpers above are sugar over it; `call` reaches all of it:
 ```ts
 const api = createManagementApi({ baseUrl, token })
 await api.call("members.invite", { email: "a@b.test", role: "member" }, { app: "luchy" })
+// Also put them in a workspace, now or on their first sign-in (needs member:manage)
+await api.call("members.invite", { email: "c@d.test", workspaceId: ws.id, workspaceRole: "admin" }, { app: "luchy" })
 const { applications } = await api.call("applications.list", undefined) // IdP level: an admin key
 ```
 

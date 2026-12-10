@@ -8,6 +8,7 @@ import {
   createApplication,
   createMember,
   createUser,
+  createWorkspace,
   mintApiKey,
   noResources,
   testCloudflare,
@@ -112,6 +113,26 @@ describe("the generated HTTP API", () => {
       status: 404,
       body: { error: "Member not found." },
     })
+  })
+
+  it("takes a workspace on members.invite and lists it on the invitation, documented in openapi.json", async () => {
+    const ws = await createWorkspace(h.ctx, { app: "acme", slug: "acme-hq" })
+    expect(
+      await call("/apps/acme/api/members.invite", {
+        token: admin,
+        body: { email: "new@acme.test", workspaceId: ws.id, workspaceRole: "owner" },
+      }),
+    ).toEqual({ status: 200, body: { result: "invited" } })
+    expect((await call("/apps/acme/api/invitations.list", { token: admin }))?.body.invitations).toEqual([
+      expect.objectContaining({ email: "new@acme.test", workspaceId: ws.id, workspaceRole: "owner" }),
+    ])
+
+    const doc = await call("/apps/acme/openapi.json", { token: admin })
+    const invite = doc!.body.paths["/api/members.invite"].post
+    expect(invite.description).toContain("`workspaceId`")
+    expect(Object.keys(invite.requestBody.content["application/json"].schema.properties)).toEqual(
+      expect.arrayContaining(["workspaceId", "workspaceRole"]),
+    )
   })
 
   it("ignores the session cookie: no bearer is anonymous, and anonymous is a 401", async () => {

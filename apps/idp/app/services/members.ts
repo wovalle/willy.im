@@ -6,6 +6,7 @@ import { catalogOf, getApplicationByApp } from "../lib/admin.server"
 import { normalizeEmail, resolveUserByEmail, sendInviteEmail } from "../lib/members.server"
 import { isAppPermission, resolvePermissions, type AppRole } from "../lib/permissions"
 import { isDeclared, requireScopes, type AppCatalog } from "../lib/scopes.server"
+import { setWorkspaceMembership, workspaceInApp } from "../lib/workspaces.server"
 import { io } from "./io"
 
 /**
@@ -61,6 +62,13 @@ export const members = declareService((ctx) => {
 
   const catalog = async () => catalogOf(await getApplicationByApp(ctx, ctx.app))
 
+  /** Joining a workspace is `workspace_members.set`'s business, so it needs its permission. */
+  const workspaceToJoin = async (workspaceId: string) => {
+    ctx.caller.require("member:manage")
+    const workspace = await workspaceInApp(ctx.db, ctx.app, workspaceId)
+    return workspace ?? fail(404, `No such workspace in ${ctx.app}.`)
+  }
+
   return {
     list: method(
       {
@@ -82,13 +90,15 @@ export const members = declareService((ctx) => {
       {
         summary: "Add an existing user to the app, or email an invitation to a new one",
         description:
-          "An email that belongs to an existing user joins at once (`added`); any other gets a pending invitation and an accept link by email (`invited`), converted on their first sign-in. `permissions` are the IdP's management verbs and must all be held by the caller; `productPermissions` are grants from the app's own catalog, each checked against the catalog and, for `<type>:<id>`, against the app's live list (422 names a miss, 502 when the list could not be read). 409 when they are already a member.",
+          "An email that belongs to an existing user joins at once (`added`); any other gets a pending invitation and an accept link by email (`invited`), converted on their first sign-in. With `workspaceId` (a workspace of this app, 404 otherwise) they also join that workspace as `workspaceRole` (default `member`), at once or on that same first sign-in; it needs `member:manage`, like `workspace_members.set`. `permissions` are the IdP's management verbs and must all be held by the caller; `productPermissions` are grants from the app's own catalog, each checked against the catalog and, for `<type>:<id>`, against the app's live list (422 names a miss, 502 when the list could not be read). 409 when they are already a member.",
         permission: "member:invite",
         ...io("members.invite"),
       },
       async (input) => {
         // Nobody hands out more than they hold.
         ctx.caller.require(...resolvePermissions(input.role, input.permissions))
+        const workspace = input.workspaceId ? await workspaceToJoin(input.workspaceId) : null
+        const workspaceRole = workspace ? input.workspaceRole : null
         const appCatalog = await catalog()
         const scopes = await requireScopes(input.productPermissions, ctx.app, appCatalog, ctx.resources)
         const email = normalizeEmail(input.email)
@@ -115,6 +125,13 @@ export const members = declareService((ctx) => {
             operation: "invite",
             after: { email, role: input.role, permissions, result: "added" },
           })
+          if (workspace) {
+            await setWorkspaceMembership(ctx, {
+              workspace,
+              userId: existing.id,
+              role: input.workspaceRole,
+            })
+          }
           return { result: "added" as const }
         }
 
@@ -129,6 +146,8 @@ export const members = declareService((ctx) => {
             role: input.role,
             permissions,
             productPermissions,
+            workspaceId: workspace?.id ?? null,
+            workspaceRole,
             token,
             // Null for a key: it has no user behind it.
             invitedByUserId: ctx.userId,
@@ -136,13 +155,28 @@ export const members = declareService((ctx) => {
           })
           .onConflictDoUpdate({
             target: [schema.applicationInvitation.applicationId, schema.applicationInvitation.email],
-            set: { role: input.role, permissions, productPermissions, token, expiresAt },
+            set: {
+              role: input.role,
+              permissions,
+              productPermissions,
+              workspaceId: workspace?.id ?? null,
+              workspaceRole,
+              token,
+              expiresAt,
+            },
           })
         await sendInviteEmail(ctx, { origin: ctx.origin, email, token, app: ctx.app, role: input.role })
         await ctx.audit.record({
           table: "application_invitation",
           operation: "invite",
-          after: { email, role: input.role, permissions, result: "invited" },
+          after: {
+            email,
+            role: input.role,
+            permissions,
+            workspace: workspace?.slug ?? null,
+            workspaceRole,
+            result: "invited",
+          },
         })
         return { result: "invited" as const }
       },
@@ -246,6 +280,8 @@ export const invitations = declareService((ctx) => {
             email: i.email,
             role: i.role,
             permissions: i.permissions ?? [],
+            workspaceId: i.workspaceId,
+            workspaceRole: i.workspaceRole,
             expiresAt: i.expiresAt.toISOString(),
             createdAt: i.createdAt.toISOString(),
           })),

@@ -178,6 +178,12 @@ export const MemberSchema = z.object({
 })
 export const MemberListSchema = z.object({ members: z.array(MemberSchema) })
 
+/**
+ * What a person is in one workspace. It travels in the workspaces claim
+ * (`https://willy.im/workspaces[].role`); each app maps it to its own grants.
+ */
+export const WorkspaceRoleSchema = z.enum(["owner", "admin", "member"])
+
 /** Add (existing user) or invite (new email) an app member. */
 export const InviteMemberInput = z.object({
   email: z.string().trim().email(),
@@ -191,6 +197,16 @@ export const InviteMemberInput = z.object({
    * API is for.
    */
   productPermissions: z.array(z.string()).default([]),
+  workspaceId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "A workspace of this app to put them in too: now for an existing user, on their first sign-in for an invitee. Needs `member:manage`.",
+    ),
+  workspaceRole: WorkspaceRoleSchema.default("member").describe(
+    "Their role in `workspaceId`, as in `workspace_members.set`. Ignored without `workspaceId`.",
+  ),
 })
 export const InviteMemberResult = z.object({
   // "added" = existing user joined now; "invited" = pending invite emailed.
@@ -220,12 +236,6 @@ export const WorkspaceCreatedSchema = z.object({
   name: z.string(),
   slug: z.string(),
 })
-
-/**
- * What a person is in one workspace. It travels in the workspaces claim
- * (`https://willy.im/workspaces[].role`); each app maps it to its own grants.
- */
-export const WorkspaceRoleSchema = z.enum(["owner", "admin", "member"])
 
 /** Put an existing IdP user in a workspace with a role, or change their role there. */
 export const SetWorkspaceMemberInput = z.object({
@@ -459,6 +469,8 @@ export const InvitationSchema = z.object({
   email: z.string(),
   role: RoleSchema,
   permissions: z.array(z.string()),
+  workspaceId: z.string().nullable().describe("The workspace they join on sign-in, if any"),
+  workspaceRole: WorkspaceRoleSchema.nullable(),
   expiresAt: z.string(),
   createdAt: z.string(),
 })
