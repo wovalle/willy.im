@@ -116,7 +116,7 @@
     "@willyim/idp": "2.0.2"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/sdk": "^1.17.0",
+    "@modelcontextprotocol/sdk": "^1.25.0",
     "drizzle-kit": ">=1.0.0-0",
     "drizzle-orm": ">=1.0.0-0",
     "react": ">=18",

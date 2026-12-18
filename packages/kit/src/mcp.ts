@@ -1,9 +1,13 @@
 /**
- * `@willyim/kit/mcp`: an MCP server over the caller's tools. kit builds the
- * server; the app brings the transport (Streamable HTTP on Hono, Workers, …)
- * and the authentication that produced `ctx`.
+ * `@willyim/kit/mcp`: an MCP server over the caller's tools. `toMcpServer`
+ * builds the server for any transport; `mcpHandler` serves it over stateless
+ * Streamable HTTP on a `Request -> Response` runtime, with the OAuth discovery
+ * an MCP client like Claude needs. The app brings the authentication that
+ * produces `ctx`.
  */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
+import type { ResourceServer, VerifiedAccessToken } from "@willyim/idp"
 import {
   CallToolRequestSchema,
   ErrorCode,
@@ -163,4 +167,110 @@ export function toMcpServer(app: KitApp, ctx: ToolContext, options: McpOptions =
     return t.call(request.params.arguments ?? {}).then((r) => toCallToolResult(t, r))
   })
   return server
+}
+
+export type McpHandlerOptions = McpOptions & {
+  /** The endpoint's path. Default `/mcp`. */
+  path?: string
+  /**
+   * The OAuth resource server for this endpoint (`createResourceServer` from
+   * `@willyim/kit/idp`), whose `resource` is this endpoint's public URL. With
+   * it, a bearer JWT is verified here and its metadata document is served;
+   * without it, every request goes to `context` as it is.
+   */
+  oauth?: ResourceServer
+  /**
+   * The caller's context, or `null` for a 401. `token` is the verified access
+   * token when the bearer was a JWT and `oauth` is set; otherwise `null`, and
+   * the request is authenticated the way the app authenticates `/api` (an API
+   * key, a session). May throw a `Response`, which is returned as is.
+   */
+  context: (request: Request, token: VerifiedAccessToken | null) => Promise<ToolContext | null>
+}
+
+/** A compact JWS: three non-empty segments. Anything else is the app's credential (an API key). */
+const isJwt = (token: string) => {
+  const parts = token.split(".")
+  return parts.length === 3 && parts.every((p) => p.length > 0)
+}
+
+const bearerOf = (request: Request) =>
+  /^Bearer\s+(\S+)\s*$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? null
+
+/**
+ * A fetch-style handler serving the app's tools over MCP (stateless Streamable
+ * HTTP, JSON responses), or `null` for a request it doesn't own:
+ *
+ * ```ts
+ * const mcp = mcpHandler(app, {
+ *   oauth: createResourceServer({ issuer: "https://idp.willy.im/auth", resource: "https://example.com/mcp" }),
+ *   context: async (request, token) => {
+ *     if (token) return app.context({ kind: "user", id: token.sub, grants: token.permissions }, null)
+ *     const principal = await principalFromKey(request)
+ *     if (!principal) return null
+ *     return app.context(principal, null)
+ *   },
+ * })
+ * // in fetch: const res = await mcp(request); if (res) return res
+ * ```
+ *
+ * - With `oauth`, it serves the Protected Resource Metadata (RFC 9728) at
+ *   `<path>/.well-known/oauth-protected-resource`, where the 401 challenge
+ *   points, and at `/.well-known/oauth-protected-resource<path>`, where RFC
+ *   9728 puts it. A bearer JWT is verified against the IdP; a bad one is a 401,
+ *   never retried as an API key.
+ * - A `null` context is a 401 with `WWW-Authenticate` (the OAuth challenge
+ *   with `oauth`), before any tool is listed.
+ * - One server per request, so the tool list is the caller's at that moment.
+ */
+export function mcpHandler(
+  app: KitApp,
+  options: McpHandlerOptions,
+): (request: Request) => Promise<Response | null> {
+  const path = options.path ?? "/mcp"
+  const { oauth } = options
+  const metadataPaths = new Set([
+    `${path}/.well-known/oauth-protected-resource`,
+    `/.well-known/oauth-protected-resource${path}`,
+  ])
+  const unauthorized = (description: string, error?: { error: string; description: string }) =>
+    Response.json(
+      { error: error?.error ?? "unauthorized", error_description: description },
+      { status: 401, headers: { "www-authenticate": oauth ? oauth.challenge(error) : "Bearer" } },
+    )
+
+  return async (request) => {
+    const { pathname } = new URL(request.url)
+    if (oauth && metadataPaths.has(pathname)) {
+      if (request.method !== "GET") return new Response(null, { status: 405, headers: { allow: "GET" } })
+      return Response.json(oauth.metadata())
+    }
+    if (pathname !== path) return null
+
+    try {
+      const bearer = bearerOf(request)
+      let token: VerifiedAccessToken | null = null
+      if (oauth && bearer && isJwt(bearer)) {
+        const verified = await oauth.verify(bearer)
+        if (!verified.ok) {
+          const error = { error: verified.error, description: verified.description }
+          return unauthorized(verified.description, error)
+        }
+        token = verified.token
+      }
+      const ctx = await options.context(request, token)
+      if (!ctx) return unauthorized("Send `Authorization: Bearer <token>`.")
+
+      const server = toMcpServer(app, ctx, options)
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        enableJsonResponse: true,
+      })
+      await server.connect(transport)
+      return await transport.handleRequest(request)
+    } catch (e) {
+      if (e instanceof Response) return e
+      throw e
+    }
+  }
 }

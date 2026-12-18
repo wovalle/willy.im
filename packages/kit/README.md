@@ -470,7 +470,7 @@ reads that need the whole set to check a rule.
 | UI      | `ctx.services.notes.get(...)`                                      | In process, fully typed; the output comes back as the method returned it.                                                                                                                                                                                                                                 |
 | HTTP    | `app.handle(request, ctx, { basePath? })`                          | `POST /api/<service>.<method>`, `GET /openapi.json`, `GET /llms.txt`. JSON in and out, 204 for no output. `basePath` (`/apps/acme`) serves all three under a prefix, so the tenant can live in the path; the documents name it.                                                                          |
 | Agents  | `tools(app, ctx)`                                                  | `{ name, title, description, inputSchema, inputZod, outputSchema, outputZod, hints, call }`. `inputZod` is always a `z.object` (a non-object input is wrapped as `{ input }`). `call` never throws: `{ ok: true, data, images }` or `{ ok: false, message, fields? }`. Write a small adapter per runtime. |
-| MCP     | `toMcpServer(app, ctx, { instructions? })` from `@willyim/kit/mcp` | A `Server` from `@modelcontextprotocol/sdk` (optional peer). You bring the transport and auth. To mix kit tools with your own, use `toMcpTool(t)` and `toCallToolResult(t, result)`.                                                                                                                      |
+| MCP     | `toMcpServer(app, ctx, { instructions? })` from `@willyim/kit/mcp` | A `Server` from `@modelcontextprotocol/sdk` (optional peer). Bring your own transport, or serve it with `mcpHandler` (below). To mix kit tools with your own, use `toMcpTool(t)` and `toCallToolResult(t, result)`.                                                                                                                      |
 | React   | `createPermissionsHook(useData)` from `@willyim/kit/react`         | Show or hide UI by the caller's grants.                                                                                                                                                                                                                                                                   |
 
 **Everything is filtered by the context.** `tools()`, MCP and discovery list only methods that
@@ -500,7 +500,45 @@ object (an array, a string, an optional or nullable object) is wrapped there as 
 Failures are `isError` results with
 the message and any invalid fields. A tool outside the caller's list, forbidden or
 nonexistent, is the same `Unknown tool` error. Build one server per request or session.
-Unauthenticated MCP never reaches kit: your transport answers 401 + `WWW-Authenticate` first.
+Unauthenticated MCP never reaches `toMcpServer`: the transport answers 401 + `WWW-Authenticate` first.
+
+### Serving MCP over HTTP
+
+`mcpHandler(app, { context, oauth?, path?, instructions? })` serves the tools on a
+`Request -> Response` runtime (Workers, Bun, Deno) as stateless Streamable HTTP, one server
+per request. It answers its own paths and returns `null` for anything else:
+
+```ts
+import { createResourceServer } from "@willyim/kit/idp"
+import { mcpHandler } from "@willyim/kit/mcp"
+
+const mcp = mcpHandler(app, {
+  // This endpoint's public URL must be registered as a resource on the IdP app.
+  oauth: createResourceServer({ issuer: "https://idp.willy.im/auth", resource: "https://example.com/mcp" }),
+  context: async (request, token) => {
+    // token: a verified OAuth access token (an MCP client like Claude), or null
+    if (token) return app.context(principalFromToken(token), null)
+    const principal = await principalFromKey(request) // the same auth as /api
+    if (!principal) return null // 401
+    return app.context(principal, null)
+  },
+})
+
+// in fetch:
+const res = await mcp(request)
+if (res) return res
+```
+
+- With `oauth`, the Protected Resource Metadata (RFC 9728) is served at
+  `<path>/.well-known/oauth-protected-resource` (where the challenge points) and at
+  `/.well-known/oauth-protected-resource<path>`, and a 401 carries the OAuth challenge, so a
+  client can discover the IdP, register and sign the person in.
+- A bearer JWT is verified against the IdP before `context` runs; a bad one is a 401 and is
+  never retried as an API key. Any other bearer (an API key) reaches `context` with
+  `token: null`.
+- `context` returning `null` is a 401. A context with no grants lists no tools, which looks
+  healthy: check `tools/list` as a real caller once when you wire it.
+- Needs `@modelcontextprotocol/sdk` >= 1.25 (the web-standard transport).
 
 ### MCP Apps
 
