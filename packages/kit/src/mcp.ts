@@ -7,7 +7,6 @@
  */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
-import type { ResourceServer, VerifiedAccessToken } from "@willyim/idp"
 import {
   CallToolRequestSchema,
   ErrorCode,
@@ -169,6 +168,24 @@ export function toMcpServer(app: KitApp, ctx: ToolContext, options: McpOptions =
   return server
 }
 
+/** A verified OAuth access token: the fields of `@willyim/idp`'s `VerifiedAccessToken`. */
+export type McpAccessToken = {
+  sub: string
+  app: string | null
+  permissions: string[]
+  scopes: string[]
+  claims: Record<string, unknown>
+}
+
+/** What `mcpHandler` needs of `createResourceServer()` from `@willyim/kit/idp`. */
+export type McpResourceServer = {
+  verify(
+    token: string,
+  ): Promise<{ ok: true; token: McpAccessToken } | { ok: false; error: string; description: string }>
+  challenge(error?: { error: string; description: string }): string
+  metadata(): Record<string, unknown>
+}
+
 export type McpHandlerOptions = McpOptions & {
   /** The endpoint's path. Default `/mcp`. */
   path?: string
@@ -178,14 +195,14 @@ export type McpHandlerOptions = McpOptions & {
    * it, a bearer JWT is verified here and its metadata document is served;
    * without it, every request goes to `context` as it is.
    */
-  oauth?: ResourceServer
+  oauth?: McpResourceServer
   /**
    * The caller's context, or `null` for a 401. `token` is the verified access
    * token when the bearer was a JWT and `oauth` is set; otherwise `null`, and
    * the request is authenticated the way the app authenticates `/api` (an API
    * key, a session). May throw a `Response`, which is returned as is.
    */
-  context: (request: Request, token: VerifiedAccessToken | null) => Promise<ToolContext | null>
+  context: (request: Request, token: McpAccessToken | null) => Promise<ToolContext | null>
 }
 
 /** A compact JWS: three non-empty segments. Anything else is the app's credential (an API key). */
@@ -249,7 +266,7 @@ export function mcpHandler(
 
     try {
       const bearer = bearerOf(request)
-      let token: VerifiedAccessToken | null = null
+      let token: McpAccessToken | null = null
       if (oauth && bearer && isJwt(bearer)) {
         const verified = await oauth.verify(bearer)
         if (!verified.ok) {
