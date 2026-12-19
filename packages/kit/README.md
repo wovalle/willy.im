@@ -471,6 +471,7 @@ reads that need the whole set to check a rule.
 | HTTP    | `app.handle(request, ctx, { basePath? })`                          | `POST /api/<service>.<method>`, `GET /openapi.json`, `GET /llms.txt`. JSON in and out, 204 for no output. `basePath` (`/apps/acme`) serves all three under a prefix, so the tenant can live in the path; the documents name it.                                                                          |
 | Agents  | `tools(app, ctx)`                                                  | `{ name, title, description, inputSchema, inputZod, outputSchema, outputZod, hints, call }`. `inputZod` is always a `z.object` (a non-object input is wrapped as `{ input }`). `call` never throws: `{ ok: true, data, images }` or `{ ok: false, message, fields? }`. Write a small adapter per runtime. |
 | MCP     | `toMcpServer(app, ctx, { instructions? })` from `@willyim/kit/mcp` | A `Server` from `@modelcontextprotocol/sdk` (optional peer). Bring your own transport, or serve it with `mcpHandler` (below). To mix kit tools with your own, use `toMcpTool(t)` and `toCallToolResult(t, result)`.                                                                                                                      |
+| Chat    | `assistantHandler(app, { caller, model })` from `@willyim/kit/assistant` | A chat assistant over the caller's tools on the AI SDK (optional peer `ai`): writes pause for the person's approval. See [Assistant](#assistant). |
 | React   | `createPermissionsHook(useData)` from `@willyim/kit/react`         | Show or hide UI by the caller's grants.                                                                                                                                                                                                                                                                   |
 
 **Everything is filtered by the context.** `tools()`, MCP and discovery list only methods that
@@ -578,6 +579,60 @@ method({
 - **Other runtimes:** `tools()` passes `ui: { view, resourceUri, visibility? }` through; render
   `app.config.views[view]` yourself. kit doesn't depend on `@modelcontextprotocol/ext-apps`; the
   page itself can use its `App` client to talk to the host.
+
+### Assistant
+
+`@willyim/kit/assistant` puts a chat assistant over the app's own tools, on the
+[AI SDK](https://ai-sdk.dev) (`ai` >= 7, optional peer). The model calls exactly what the
+person may call; a tool not hinted `readOnly` pauses the turn until they approve it.
+
+```ts
+import { assistantHandler } from "@willyim/kit/assistant"
+
+const assistant = assistantHandler(app, {
+  model, // any AI SDK LanguageModel (Workers AI, Anthropic, OpenAI, …), or (request) => model
+  caller: async (request) => {
+    const session = await sessionOf(request)
+    if (!session) return null // 401
+    return {
+      context: app.context(session.principal, session.tenant), // what the tools run as
+      store: threads(db, session.userId), // your ThreadStore
+      system: ({ page, now }) => `You are the assistant in Notes. Now is ${now.toISOString()}.`,
+    }
+  },
+  exclude: (t) => t.name.startsWith("admin_"), // optional: tools the assistant never sees
+})
+
+// in fetch (on Workers pass ctx: it keeps the isolate up until the reply is saved):
+const res = await assistant(request, ctx)
+if (res) return res
+```
+
+| Route                         | What                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `POST <path>/chat`            | `{ threadId, message, page? }` in, an AI SDK UI message stream out     |
+| `GET <path>/threads`          | `{ threads }`, the caller's, newest first                              |
+| `GET <path>/threads/:id`      | `{ thread, messages }`; someone else's thread is a 404                 |
+
+- **One message per request.** The client sends only its newest message, or the assistant
+  message an approval answered (`useChat` with `prepareSendMessagesRequest` and
+  `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses`). History
+  comes from the store, never from the client, and an assistant message the thread doesn't
+  already have is a 400.
+- **The reply is saved by the server.** It reads its own copy of the stream to the end, so a
+  client that closes the tab mid-answer still gets the whole turn in its thread.
+- **Approvals run server-side.** An approved tool runs on the request that carries the
+  answer, in that request's context; a denied one never runs. Override the rule with
+  `needsApproval: (tool) => boolean`. Declare `hints: { readOnly: true }` on read methods
+  (collections have it by default), or every call will ask.
+- **Results are bounded.** A failure reaches the model as `{ error, fields? }`; a result over
+  `maxOutputChars` (24 000) becomes a note asking for less. `input: (tool, input) => input`
+  rewrites inputs (cap a row limit, say).
+- **`ThreadStore`** is yours: `open`, `thread`, `list`, `messages`, `save` (upsert by
+  message id, never touching another thread's ids), already scoped to the caller. Assistant message ids are minted on the server.
+- `path` (default `/assistant`), `maxSteps` (default 8), `onError(error, threadId)`.
+- For another runtime, `aiTools(tools(app, ctx), options)` gives the same AI SDK tools
+  without the handler.
 
 ## Principals and tenants
 
@@ -943,7 +998,8 @@ Install only `@willyim/kit`:
 | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `@willyim/kit`                                                                        | methods, services, the registry, discovery, HTTP, `tools()`, permissions, policies |
 | `@willyim/kit/collection/drizzle`                                                     | `cursorWhere`, `orderFor`: keyset paging for a collection (peer: `drizzle-orm`)    |
-| `@willyim/kit/mcp`                                                                    | `toMcpServer` (peer: `@modelcontextprotocol/sdk`)                                  |
+| `@willyim/kit/mcp`                                                                    | `toMcpServer`, `mcpHandler` (peer: `@modelcontextprotocol/sdk`)                    |
+| `@willyim/kit/assistant`                                                              | `assistantHandler`, `aiTools`: a chat assistant over the tools (peer: `ai`)        |
 | `@willyim/kit/react`                                                                  | `createPermissionsHook`                                                            |
 | `@willyim/kit/log`                                                                    | `configureLog`, `getLogger`, `withLogContext`: JSON logs on LogTape                |
 | `@willyim/kit/idp` (`/drizzle`, `/react-router`, `/schemas`)                          | `@willyim/idp`                                                                     |
