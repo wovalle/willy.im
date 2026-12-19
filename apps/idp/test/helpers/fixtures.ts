@@ -35,7 +35,7 @@ export async function createUser(
     createdAt: new Date(),
     updatedAt: new Date(),
   })
-  return { id, email: input.email.trim().toLowerCase() }
+  return { id, email: input.email.trim().toLowerCase(), emailVerified: true }
 }
 
 /**

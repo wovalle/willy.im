@@ -227,11 +227,13 @@ export async function syncResources(ctx: Pick<BaseServiceContext, "db" | "getApp
  * client registered once, and the same access token flow hands it bender's
  * grants when it asks for bender's resource and another app's when it asks
  * for theirs. Without a resource we fall back to the client's own app, which
- * is the pre-MCP behaviour for first-party clients.
+ * is the pre-MCP behaviour for first-party clients. A verified email rides
+ * along under the `email` scope (emailClaimsFor).
  */
 export async function accessTokenClaimsFor(
   db: BaseServiceContext["db"],
-  userId: string,
+  user: { id: string; email: string; emailVerified: boolean },
+  scopes: string[],
   resource: string | string[] | undefined,
   metadata: unknown,
 ): Promise<Record<string, unknown>> {
@@ -241,14 +243,27 @@ export async function accessTokenClaimsFor(
   const app = owner?.app ?? meta.app ?? undefined
   const catalog = owner?.catalog ?? catalogFromMetadata(meta)
   const [permissions, act] = await Promise.all([
-    productPermissionsFor(db, userId, app, catalog),
-    actClaimFor(db, userId),
+    productPermissionsFor(db, user.id, app, catalog),
+    actClaimFor(db, user.id),
   ])
   return {
     ...(app ? { [APP_CLAIM]: app } : {}),
     ...(permissions.length ? { [PERMISSIONS_CLAIM]: permissions } : {}),
     ...(act ? { act } : {}),
+    ...emailClaimsFor(user, scopes),
   }
+}
+
+/**
+ * `email` on an access token, for resource servers that grant access by email
+ * (a stateless MCP server has no session to look it up in). Only with the
+ * `email` scope, which clients get by default, and only for a verified
+ * address: an app may treat it as an identity, so it must be one the person
+ * proved they own.
+ */
+export function emailClaimsFor(user: { email: string; emailVerified: boolean }, scopes: string[]) {
+  if (!scopes.includes("email") || !user.emailVerified) return {}
+  return { email: user.email, email_verified: true }
 }
 
 /**
