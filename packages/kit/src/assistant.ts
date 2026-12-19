@@ -10,6 +10,7 @@
 
 import {
   convertToModelMessages,
+  createUIMessageStreamResponse,
   createIdGenerator,
   dynamicTool,
   isStepCount,
@@ -43,7 +44,11 @@ export interface ThreadStore {
   list(): Promise<AssistantThread[]>
   /** A thread's messages, oldest first. */
   messages(id: string): Promise<UIMessage[]>
-  /** Upserts by message id: a message already saved is replaced, a new one appended. */
+  /**
+   * Upserts by message id, in order: a message already in this thread is
+   * replaced (an approval answer rewrites the message that asked), a new one
+   * appended. An id that belongs to another thread is never touched.
+   */
   save(id: string, messages: UIMessage[]): Promise<void>
 }
 
@@ -146,6 +151,12 @@ const ChatBody = z.object({
 /** Server-minted ids for assistant messages: stores upsert by id. */
 const messageId = createIdGenerator({ prefix: "msg", size: 16 })
 
+/** Reads a stream to its end. */
+async function drain(stream: ReadableStream<unknown>) {
+  const reader = stream.getReader()
+  while (!(await reader.read()).done) {}
+}
+
 /** The part of a Workers `ExecutionContext` the handler uses. */
 export type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
 
@@ -168,9 +179,9 @@ export type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
  * // in fetch: const res = await assistant(request, ctx); if (res) return res
  * ```
  *
- * Pass the Worker's `ctx` (anything with `waitUntil`) so the reply is drained
- * and saved after the client goes away; without it the turn is saved only if
- * the client reads the stream to the end.
+ * The server reads its own copy of the reply and saves it, so a client that
+ * leaves mid-stream doesn't cut the turn short. On Workers, pass `ctx`
+ * (anything with `waitUntil`) so the isolate stays up until that save.
  */
 export function assistantHandler(
   app: KitApp,
@@ -189,6 +200,14 @@ export function assistantHandler(
 
     const thread = await caller.store.open(threadId, message)
     if (!thread) return notFound()
+    // An assistant message only comes back to answer an approval on a message
+    // the server sent; a new one would be the client writing the model's turn.
+    if (message.role === "assistant") {
+      const known = await caller.store.messages(threadId)
+      if (!known.some((m) => m.id === message.id && m.role === "assistant")) {
+        return Response.json({ error: "An assistant message must be one this thread already has" }, { status: 400 })
+      }
+    }
     await caller.store.save(threadId, [message])
     const history = await caller.store.messages(threadId)
     const tools = aiTools(kitTools(app, caller.context), options)
@@ -201,14 +220,19 @@ export function assistantHandler(
       stopWhen: isStepCount(maxSteps),
       onError: ({ error }) => options.onError?.(error, threadId),
     })
-    // Finish and save the turn even when the client leaves.
-    ctx?.waitUntil(Promise.resolve(result.consumeStream()))
-
-    return result.toUIMessageStreamResponse({
-      originalMessages: history,
-      generateMessageId: messageId,
-      onFinish: ({ messages }) => caller.store.save(threadId, messages),
-    })
+    // The server reads its own copy of the reply to the end and saves it from
+    // there, so a client that leaves mid-stream can't cut the turn short. A
+    // Worker is kept up (waitUntil) until that copy is saved.
+    const [toClient, toStore] = result
+      .toUIMessageStream({
+        originalMessages: history,
+        generateMessageId: messageId,
+        onFinish: ({ messages }) => caller.store.save(threadId, messages),
+      })
+      .tee()
+    const saved = drain(toStore).catch((error) => options.onError?.(error, threadId))
+    ctx?.waitUntil(saved)
+    return createUIMessageStreamResponse({ stream: toClient })
   }
 
   return async (request, ctx) => {

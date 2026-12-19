@@ -603,7 +603,7 @@ const assistant = assistantHandler(app, {
   exclude: (t) => t.name.startsWith("admin_"), // optional: tools the assistant never sees
 })
 
-// in fetch (Workers: pass ctx so the reply is saved after the client leaves):
+// in fetch (on Workers pass ctx: it keeps the isolate up until the reply is saved):
 const res = await assistant(request, ctx)
 if (res) return res
 ```
@@ -617,7 +617,10 @@ if (res) return res
 - **One message per request.** The client sends only its newest message, or the assistant
   message an approval answered (`useChat` with `prepareSendMessagesRequest` and
   `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses`). History
-  comes from the store, never from the client.
+  comes from the store, never from the client, and an assistant message the thread doesn't
+  already have is a 400.
+- **The reply is saved by the server.** It reads its own copy of the stream to the end, so a
+  client that closes the tab mid-answer still gets the whole turn in its thread.
 - **Approvals run server-side.** An approved tool runs on the request that carries the
   answer, in that request's context; a denied one never runs. Override the rule with
   `needsApproval: (tool) => boolean`. Declare `hints: { readOnly: true }` on read methods
@@ -626,7 +629,7 @@ if (res) return res
   `maxOutputChars` (24 000) becomes a note asking for less. `input: (tool, input) => input`
   rewrites inputs (cap a row limit, say).
 - **`ThreadStore`** is yours: `open`, `thread`, `list`, `messages`, `save` (upsert by
-  message id), already scoped to the caller. Assistant message ids are minted on the server.
+  message id, never touching another thread's ids), already scoped to the caller. Assistant message ids are minted on the server.
 - `path` (default `/assistant`), `maxSteps` (default 8), `onError(error, threadId)`.
 - For another runtime, `aiTools(tools(app, ctx), options)` gives the same AI SDK tools
   without the handler.
