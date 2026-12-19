@@ -366,8 +366,8 @@ export function createAuthService(context: BaseServiceContext, requestUrl?: stri
         // Any client may ask for any registered resource — the claims below are
         // what scope a token to the app that owns it, not a per-client link.
         enforcePerClientResources: false,
-        customAccessTokenClaims: ({ user, resources, metadata }) =>
-          user ? accessTokenClaimsFor(context.db, user.id, resources, metadata) : {},
+        customAccessTokenClaims: ({ user, scopes, resources, metadata }) =>
+          user ? accessTokenClaimsFor(context.db, user, scopes, resources, metadata) : {},
         // Same claims on /userinfo, so apps that refresh server-side (or skip
         // id_token parsing) still see workspaces/permissions and — crucially —
         // a LIVE `act` claim while an admin is impersonating the user, letting

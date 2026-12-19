@@ -107,6 +107,10 @@ request, and an OAuth callback carries none).
   app. The IdP resolves each user's granted permissions and emits them as a
   `permissions` array in the token. Apps enforce access against this list with
   `grants()` from `@willyim/idp` (wildcard-aware: `kirby:*`, `*`).
+- **`email` on access tokens.** A token granted the `email` scope (clients
+  get it by default) carries `email` and `email_verified: true`, only for a
+  verified address. A stateless resource server (an MCP endpoint) that grants
+  access by email reads it from `token.claims.email`.
 - **Resource-scoped grants.** A catalog entry can be a *type* over instances the
   app holds — `kirby:thread` — and a grant is then one instance,
   `kirby:thread:t_14f451b6`. The IdP stores the grant and asks the app for the
