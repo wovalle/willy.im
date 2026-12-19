@@ -8,11 +8,25 @@
       "type": "registry:block",
       "title": "Assistant",
       "description": "The chat for a kit app's assistant (@willyim/kit/assistant): streaming replies, tool calls, Approve / Deny cards for tools that change something, and a server-kept thread per scope. AssistantSheet opens it from a top-bar button.",
-      "dependencies": ["ai@^7.1.0", "@ai-sdk/react@^4.0.0", "streamdown@^2.8.0", "lucide-react"],
-      "registryDependencies": ["button", "sheet"],
+      "dependencies": [
+        "ai",
+        "@ai-sdk/react",
+        "streamdown",
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "sheet"
+      ],
       "files": [
-        { "path": "registry/assistant/assistant-panel.tsx", "type": "registry:component", "target": "components/assistant/assistant-panel.tsx" },
-        { "path": "registry/assistant/assistant-sheet.tsx", "type": "registry:component", "target": "components/assistant/assistant-sheet.tsx" }
+        {
+          "path": "registry/assistant/assistant-panel.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/assistant/assistant-sheet.tsx",
+          "type": "registry:component"
+        }
       ],
       "docs": "Mount the server half with assistantHandler from @willyim/kit/assistant. Streamdown needs Tailwind to scan it: add `@source \"../node_modules/streamdown/dist/*.js\";` (path relative to your CSS) to your stylesheet."
     }

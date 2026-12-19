@@ -25,9 +25,16 @@ wrangler.jsonc       an assets-only Worker on ui.willy.im
 ```
 
 The sources import shadcn primitives as `@/components/ui/*` and `cn` from
-`@/lib/utils`, which resolve to the consumer's copies after install. Item
+`@/lib/utils`; the CLI rewrites them to the consumer's aliases. Item
 dependencies on primitives go in `registryDependencies`, npm packages in
-`dependencies`.
+`dependencies` by name only (a range there rewrites the consumer's own range).
+No `target` on files: without one they land under the consumer's components
+alias.
+
+A consumer's `components.json` needs `ui` and `lib` aliases, and the alias
+prefix (`~/*`, `@/*`) in its root `tsconfig.json` `paths`, or the CLI writes to
+a literal `~/` directory and re-adds primitives it already has. When it asks to
+overwrite `button.tsx` or `sheet.tsx`, answer no.
 
 ## Develop
 
