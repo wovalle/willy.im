@@ -187,6 +187,9 @@ export function AssistantPanel({
   const t = { ...defaultAssistantLabels, ...overrides }
   const [threadId, setThreadId] = useState(() => storedThreadId(threadKey))
   const [input, setInput] = useState("")
+  // The thread whose history is on screen. Sending waits for it: a history
+  // that arrived after the first send would replace that message.
+  const [loaded, setLoaded] = useState<string | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const pageRef = useRef(page)
   pageRef.current = page
@@ -203,27 +206,33 @@ export function AssistantPanel({
   })
 
   useEffect(() => {
+    if (loaded === threadId) return
     let cancelled = false
     fetch(`${api}/threads/${threadId}`)
       .then(async (res): Promise<{ messages: UIMessage[] }> => (res.ok ? res.json() : { messages: [] }))
       .then((data) => {
-        if (!cancelled) setMessages(data.messages)
+        if (cancelled) return
+        setMessages(data.messages)
+        setLoaded(threadId)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setLoaded(threadId)
+      })
     return () => {
       cancelled = true
     }
-  }, [api, threadId, setMessages])
+  }, [api, threadId, loaded, setMessages])
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" })
   }, [messages])
 
   const busy = status === "submitted" || status === "streaming"
+  const ready = loaded === threadId
 
   function send(text: string) {
     const trimmed = text.trim()
-    if (!trimmed || busy) return
+    if (!trimmed || busy || !ready) return
     sendMessage({ text: trimmed })
     setInput("")
   }
@@ -243,6 +252,8 @@ export function AssistantPanel({
     const id = newThreadId()
     localStorage.setItem(threadKey, id)
     setMessages([])
+    // A thread made here has no history to fetch.
+    setLoaded(id)
     setThreadId(id)
   }
 
@@ -301,7 +312,7 @@ export function AssistantPanel({
               <span className="sr-only">{t.stop}</span>
             </Button>
           ) : (
-            <Button type="submit" size="icon-sm" disabled={!input.trim()} title={t.send}>
+            <Button type="submit" size="icon-sm" disabled={!input.trim() || !ready} title={t.send}>
               <ArrowUpIcon className="size-4" />
               <span className="sr-only">{t.send}</span>
             </Button>
