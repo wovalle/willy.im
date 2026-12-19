@@ -1,0 +1,9 @@
+{
+  // ui.willy.im: the shadcn registry, static JSON built by `shadcn build`
+  // into public/. No script: the Worker only serves the assets.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ui",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "ui.willy.im", "custom_domain": true }]
+}

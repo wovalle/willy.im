@@ -1,0 +1,27 @@
+{
+  "name": "ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "shadcn build --output public",
+    "typecheck": "tsc --noEmit",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "@ai-sdk/react": "^4.0.211",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "ai": "^7.1.15",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.553.0",
+    "radix-ui": "^1.4.3",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "shadcn": "^3.5.0",
+    "streamdown": "^2.8.3",
+    "tailwind-merge": "^3.4.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.46.0"
+  }
+}
