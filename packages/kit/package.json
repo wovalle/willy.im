@@ -19,6 +19,10 @@
       "types": "./dist/mcp.d.ts",
       "default": "./dist/mcp.js"
     },
+    "./assistant": {
+      "types": "./dist/assistant.d.ts",
+      "default": "./dist/assistant.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
@@ -117,6 +121,7 @@
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.25.0",
+    "ai": "^7.1.0",
     "drizzle-kit": ">=1.0.0-0",
     "drizzle-orm": ">=1.0.0-0",
     "react": ">=18",
@@ -124,6 +129,9 @@
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "ai": {
       "optional": true
     },
     "drizzle-kit": {
@@ -141,6 +149,7 @@
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.19.7",
+    "ai": "^7.1.15",
     "better-sqlite3": "^12.11.1",
     "drizzle-orm": "^1.0.0-rc.5",
     "esbuild": "^0.28.2",
