@@ -1,0 +1,3 @@
+# Built by `shadcn build`; public/index.html is the only tracked file there.
+public/*.json
+.wrangler/

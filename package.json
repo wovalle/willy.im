@@ -25,7 +25,8 @@
     "packages/rbac",
     "packages/drizzle_repositories",
     "apps/www",
-    "apps/idp"
+    "apps/idp",
+    "apps/ui"
   ],
   "license": "MIT"
 }

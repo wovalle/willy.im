@@ -1,0 +1,18 @@
+{
+  // Typechecks the registry sources against local copies of the shadcn
+  // primitives they import (components/ui, lib/utils), as a consumer would.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["./*"] }
+  },
+  "include": ["registry", "components", "lib"]
+}
