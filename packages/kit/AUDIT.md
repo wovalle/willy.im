@@ -63,6 +63,7 @@ export const auditLogs = d1AuditLogTable()
 //   operation TEXT NOT NULL,
 //   row_id TEXT,
 //   user_id TEXT,
+//   actor_id TEXT,
 //   old_data TEXT,
 //   new_data TEXT,
 //   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -125,9 +126,48 @@ sqlite.exec(createAttachD1AuditTriggersSqlWithColumns([
 ]))
 ```
 
+## Who: `user_id` and `actor_id`
+
+Every audit table (`audit_logs`, `audit_events`, both dialects) has two identity columns:
+
+- `user_id`: who the change was done for, the principal (`principal.id`).
+- `actor_id`: who really made it, when that's someone else: an admin impersonating the user,
+  or an agent's delegating key acting for them (`principal.actor?.id`). Null otherwise.
+
+`withAudit` and `withAuditEvents` take it as `actorId`:
+
+```ts
+withAudit(db, auditLogs, { userId: principal.id, actorId: principal.actor?.id })
+```
+
+The trigger paths read it like a context column, which it is, built in: the `actor_id` key of
+`_audit_context` in D1, the `app.actor_id` GUC in Postgres. Pass it in `context`:
+
+```ts
+withD1AuditedTransaction(db, principal.id, (tx) => { /* ... */ }, {
+  context: { actor_id: principal.actor?.id ?? "" },
+})
+await withAuditedTransaction(db, principal.id, async (tx) => { /* ... */ }, {
+  context: { actor_id: principal.actor?.id ?? "" },
+})
+```
+
+(The `actorId` argument of `withD1AuditedTransaction`, `withAuditedTransaction`,
+`setAuditContext` and `runWithAuditContext` is what lands in `user_id`.)
+
+**Upgrading an existing install.** Tables created before `actor_id` need the column:
+
+- D1 / SQLite: `ALTER TABLE audit_logs ADD COLUMN actor_id TEXT;` (and the same on
+  `audit_events` if you have it), then re-run `createAttachD1AuditTriggersSql…` so the
+  triggers write it. If the table is in your drizzle schema, `drizzle-kit generate` writes the
+  `ALTER` for you.
+- Postgres: `createAuditAddContextColumnsSql({ contextColumns })` adds `actor_id` (with your
+  other context columns) and regenerates the trigger function; add
+  `ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS actor_id TEXT;` for the events table.
+
 ## Context Columns
 
-Beyond `user_id`, you can declare arbitrary extra context columns (e.g.
+Beyond `user_id` and `actor_id`, you can declare arbitrary extra context columns (e.g.
 `workspace_id`, `tenant_id`, `request_id`). Each is an extra `TEXT` column on
 `audit_logs`, populated at write-time from a named runtime context value (a
 Postgres session GUC, or a `_audit_context` KV row in D1).
@@ -168,6 +208,7 @@ table should have.
 ```ts
 const audit = withAudit(db, auditLogs, {
   userId: "user_1",
+  actorId: "apikey:butler", // optional: who really acted, when not user_1
   context: { workspace_id: "ws_1", tenant_id: "t_1" },
 })
 ```
@@ -563,6 +604,9 @@ Trigger targets accept `onlyColumns`, and the `WithColumns` variants also `ignor
 |---|---|
 | `withAudit(db, auditTable, context)` | App-level audit wrapper (no triggers needed) |
 | `withAuditEvents(db, eventsTable, catalog, context)` | Custom event recorder: `.record(name, { subject?, data })` |
+| `auditCalls({ db, table, context?, maxInput?, next? })` | An `onCall` that writes one `audit_events` row per successful, non-`readOnly` call from outside (see the [README](README.md#auditing-calls)) |
+
+`context` is `{ userId, actorId?, context? }`: `user_id`, `actor_id` and the context columns.
 
 `withAudit` returns an object with:
 - `.insert(table, data)` — Insert + audit log

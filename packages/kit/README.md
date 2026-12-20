@@ -173,7 +173,7 @@ method({
 ### `onCall`
 
 ```ts
-createApp({ ..., onCall: ({ service, method, ctx, input, internal, surface, ok, error, ms }) => audit.log(...) })
+createApp({ ..., onCall: ({ service, method, ctx, input, hints, internal, surface, ok, output, error, ms }) => audit.log(...) })
 ```
 
 Fires once per call, from every surface, with the outcome: denied, invalid, failed or done.
@@ -181,8 +181,10 @@ Fires once per call, from every surface, with the outcome: denied, invalid, fail
 [Calls between operations](#calls-between-operations)), false for a call that entered the
 app; `ctx` is the context `app.context` returned either way. It's awaited before the call
 returns, so an audit write isn't lost when a Worker's response ends. A method hidden by
-`when` doesn't fire it. If `onCall` throws, the call still succeeds and the error is logged. Without an `onCall`, kit
-logs one `call` line per call ([Logging](#calls-are-logged-by-default)).
+`when` doesn't fire it. `hints` are the method's declared hints (`{}` without any); `output` is
+what the caller got, on success. If `onCall` throws, the call still succeeds and the error is logged. Without an `onCall`, kit
+logs one `call` line per call ([Logging](#calls-are-logged-by-default)); `logCall` is that
+default, to compose with your own. To audit every call, see [Auditing calls](#auditing-calls).
 
 ### Rate limits
 
@@ -535,7 +537,9 @@ if (res) return res
   `/.well-known/oauth-protected-resource<path>`, and a 401 carries the OAuth challenge, so a
   client can discover the IdP, register and sign the person in.
 - A bearer JWT is verified against the IdP before `context` runs; a bad one is a 401 and is
-  never retried as an API key. Any other bearer (an API key) reaches `context` with
+  never retried as an API key. `token.actor` is the admin impersonating `token.sub` (the RFC 8693
+  `act` claim), or null: pass it on as `` actor: { id: `user:${token.actor.sub}` } `` for the
+  audit. Any other bearer (an API key) reaches `context` with
   `token: null`.
 - `context` returning `null` is a 401. A context with no grants lists no tools, which looks
   healthy: check `tools/list` as a real caller once when you wire it.
@@ -745,9 +749,17 @@ const principal: Principal = {
   id: key.kind === "app" ? key.issuedBy : `user:${key.userId}`, // issuedBy: "adminkey:<id>"…
   grants: key.workspaceId ? [] : grants,
   memberships: key.workspaceId ? [{ tenantId: key.workspaceId, grants }] : [],
+  // A delegating key sent with `On-Behalf-Of`: the person it acts for is `userId`, the key acted.
+  ...(key.kind === "user" && key.actor && { actor: { id: `apikey:${key.actor.keyId}` } }),
 }
 const ctx = await app.context(principal, tenantId) // the request's tenant: host, path…
 ```
+
+An agent acting for several people holds one delegating key (`delegate: true` at mint) and
+names the person in the `On-Behalf-Of` header, as their IdP user id. `authenticate` passes it
+to the IdP, which answers as that person, with the scopes the key and the person both hold, and
+`actor` naming the key ([details](https://github.com/wovalle/willy.im/tree/main/packages/idp-client#agents-acting-for-people-delegating-keys)).
+`ctx.actor` is then the key, and the audit records both.
 
 A key bound to a workspace is a membership there, so any other tenant is a 404; an unbound key
 holds its scopes in every tenant. An app token's default `["*"]` therefore makes its issuer a
@@ -920,7 +932,7 @@ export): [AUDIT.md](AUDIT.md).
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `@willyim/kit/audit/postgres`   | `pgAuditLogTable`, `createAuditInstallSql`, `createAttachAuditTriggersSql`, `withAuditedTransaction`       |
 | `@willyim/kit/audit/d1`         | `d1AuditLogTable`, `createD1AuditInstallSql`, `createAttachD1AuditTriggersSql`, `withD1AuditedTransaction` |
-| `@willyim/kit/audit/d1-runtime` | `withAudit(db, auditTable, { userId, context? })`: audited `insert` / `update` / `delete`, plus `record` |
+| `@willyim/kit/audit/d1-runtime` | `withAudit(db, auditTable, { userId, actorId?, context? })`: audited `insert` / `update` / `delete`, plus `record`; `auditCalls`: an `onCall` that audits every write call |
 | `@willyim/kit/audit/context`    | `runWithAuditContext` / `ensureAuditedTx`: ambient actor over `AsyncLocalStorage` (Postgres)               |
 | `@willyim/kit/audit/events`     | `defineAuditEvents`: typed catalog for custom events in `audit_events`                                     |
 | `@willyim/kit/audit`            | all of the above plus `computeDiff`                                                                        |
@@ -933,8 +945,65 @@ zod-validated catalog, `recordAuditEvent` / `recordEvent` (Postgres) and `withAu
 write, `listAuditEvents` / `listD1AuditEvents` to filter by name, family, subject, actor, context
 and time. See [AUDIT.md](AUDIT.md#custom-events).
 
-Kit hands your `context` builder `actor` (the impersonator when impersonating, else the
-principal) and `tenantId`. Kit itself does no auditing; you attach it with one of two patterns.
+### Auditing calls
+
+One line gives an app an audit trail of every change, without touching its writes: `auditCalls`
+is an `onCall` that records each successful call that entered the app (not `internal`) and
+isn't hinted `readOnly`, as one row in `audit_events`. It runs `logCall` first, so the `call`
+log line stays.
+
+```ts
+import { d1AuditEventsTable } from "@willyim/kit/audit/d1"
+import { auditCalls } from "@willyim/kit/audit/d1-runtime"
+
+export const auditEvents = d1AuditEventsTable({ contextColumns: [{ column: "workspace_id" }] })
+
+createApp({
+  // ...
+  onCall: auditCalls({ db: (ctx) => ctx.db, table: auditEvents, context: (ctx) => ({ workspace_id: ctx.tenantId }) }),
+})
+```
+
+| column         | value                                                                          |
+| -------------- | ------------------------------------------------------------------------------ |
+| `name`         | `"<service>.<method>"`                                                         |
+| `user_id`      | `principal.id`: who it was done for                                            |
+| `actor_id`     | `principal.actor.id` when someone else really acted (an agent's key, an admin) |
+| `subject_*`    | `<service>` and the output's `id`, when it has one                             |
+| `data`         | `{ input, surface }`; an input over 8192 characters of JSON is cut (`maxInput`) |
+| context columns | from `context(ctx)`                                                           |
+
+The input is stored as given, so keep secrets out of write inputs (a token being validated
+goes through a `readOnly` method, which is never recorded). A failed insert logs
+`audit.call_failed` and never fails the call. `next` replaces `logCall` with another `onCall`.
+
+The table is `d1AuditEventsTable` (Postgres: none yet). Export it from your drizzle schema and
+`drizzle-kit generate` writes the migration, or add `createD1AuditEventsInstallSql({ contextColumns })`
+to one by hand:
+
+```sql
+CREATE TABLE IF NOT EXISTS "audit_events" (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  subject_type TEXT,
+  subject_id TEXT,
+  user_id TEXT,
+  "actor_id" TEXT,
+  "workspace_id" TEXT,
+  data TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- plus indexes on name, (subject_type, subject_id), user_id, workspace_id, created_at
+```
+
+Read it back with `listD1AuditEvents(db, auditEvents, { name: "expenses.*", userId, actorId })`.
+
+### Row changes
+
+Every audit table has `user_id`, who a change was done for (`principal.id`), and `actor_id`, who
+really made it when that's someone else (`principal.actor?.id`: an impersonating admin, an
+agent's delegating key), null otherwise. Kit hands your `context` builder `principal`,
+`actor` and `tenantId`. Kit itself does no row auditing; you attach it with one of two patterns.
 
 D1 / SQLite: bind `withAudit` once in `context`. Every service and nested `ctx.services` call
 shares that `ctx.db`, so every write carries the right actor. Writes through a db handle outside
@@ -948,9 +1017,10 @@ const auditLogs = d1AuditLogTable({ contextColumns: [{ column: "workspace_id" }]
 
 const app = createApp({
   // ...
-  context: ({ actor, tenantId }) => ({
+  context: ({ principal, tenantId }) => ({
     db: withAudit(drizzle(env.DB), auditLogs, {
-      userId: actor,
+      userId: principal?.id ?? null,
+      actorId: principal?.actor?.id,
       context: { workspace_id: tenantId ?? "" }, // empty values leave the column NULL
     }),
   }),
@@ -967,9 +1037,13 @@ write and reuses it for nested writes. Reads never open one. A write outside a c
 ```ts
 import { ensureAuditedTx, runWithAuditContext } from "@willyim/kit/audit/context"
 
-// at the surface, once ctx is built
+// at the surface, once ctx is built. `actorId` fills user_id; the triggers read actor_id from context.
+const principal = ctx.caller.principal
 return runWithAuditContext(
-  { actorId: ctx.actor, context: { workspace_id: ctx.tenantId ?? "" } },
+  {
+    actorId: principal?.id ?? "anonymous",
+    context: { workspace_id: ctx.tenantId ?? "", actor_id: principal?.actor?.id ?? "" },
+  },
   () => app.handle(request, ctx),
 )
 
@@ -982,8 +1056,8 @@ await ensureAuditedTx(ctx.db, (tx) => tx.insert(notes).values({ id, body }))
 `@willyim/kit/audit/postgres` still work without `AsyncLocalStorage` (Workers need
 `nodejs_compat` for `/audit/context`).
 
-Kit never records method input (it can hold secrets, e.g. a key being validated); the audit log
-holds row changes only. Use `onCall` for logs, metrics and tracing.
+Row auditing never sees method input. `auditCalls` records it for writes; use `onCall` for logs,
+metrics and tracing.
 
 Migrations: `kit-audit generate --config audit.config.ts` runs `drizzle-kit generate` (optional
 peer) and appends the audit SQL from your config (`createAuditSql()` or `createWebAuditSql()`) to

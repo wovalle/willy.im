@@ -82,14 +82,14 @@ test("withAuditEvents with no actor or context stores NULLs", async () => {
 
 async function seed() {
   const { db, sqlite } = makeDb()
-  const as = (userId: string, workspace: string) =>
-    withAuditEvents(db, auditEvents, events, { userId, context: { workspace_id: workspace } })
+  const as = (userId: string, workspace: string, actorId?: string) =>
+    withAuditEvents(db, auditEvents, events, { userId, actorId, context: { workspace_id: workspace } })
 
   await as("user_1", "ws_1").record("member.invite", { subject: { type: "workspace", id: "ws_1" }, data: { email: "a@example.com" } })
   await as("user_1", "ws_1").record("api_key.create", { subject: { type: "api_key", id: "k1" }, data: { keyId: "k1" } })
   await as("user_2", "ws_2").record("api_key.revoke", { subject: { type: "api_key", id: "k1" }, data: { keyId: "k1" } })
   await as("user_2", "ws_2").record("api1key.create", { subject: { type: "api_key", id: "k2" }, data: { keyId: "k2" } })
-  await as("user_1", "ws_2").record("member.invite", { subject: { type: "workspace", id: "ws_2" }, data: { email: "b@example.com", role: "admin" } })
+  await as("user_1", "ws_2", "apikey:butler").record("member.invite", { subject: { type: "workspace", id: "ws_2" }, data: { email: "b@example.com", role: "admin" } })
 
   return { db, sqlite }
 }
@@ -106,6 +106,7 @@ test("listD1AuditEvents returns rows newest first with parsed data", async () =>
     subjectType: "workspace",
     subjectId: "ws_2",
     userId: "user_1",
+    actorId: "apikey:butler",
     data: { email: "b@example.com", role: "admin" },
     createdAt: rows[0]?.createdAt,
     context: { workspace_id: "ws_2" },
@@ -126,6 +127,7 @@ test("listD1AuditEvents filters by name, family, subject, actor and context", as
   assert.deepEqual(await list({ subject: { type: "api_key" } }), [4, 3, 2])
   assert.deepEqual(await list({ subject: { type: "api_key", id: "k1" } }), [3, 2])
   assert.deepEqual(await list({ userId: "user_2" }), [4, 3])
+  assert.deepEqual(await list({ actorId: "apikey:butler" }), [5])
   assert.deepEqual(await list({ context: { workspace_id: "ws_2" } }), [5, 4, 3])
   await assert.rejects(list({ context: { tenant_id: "t" } }), /unknown audit context column "tenant_id"/)
 })

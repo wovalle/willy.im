@@ -34,6 +34,7 @@ function setupDb() {
       operation TEXT NOT NULL,
       row_id TEXT,
       user_id TEXT,
+      actor_id TEXT,
       old_data TEXT,
       new_data TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -207,6 +208,7 @@ test("withAudit with workspace_id", async () => {
         operation TEXT NOT NULL,
         row_id TEXT,
         user_id TEXT,
+      actor_id TEXT,
         workspace_id TEXT,
         old_data TEXT,
         new_data TEXT,
@@ -253,6 +255,7 @@ test("withAudit with generic context columns", async () => {
         operation TEXT NOT NULL,
         row_id TEXT,
         user_id TEXT,
+      actor_id TEXT,
         workspace_id TEXT,
         tenant_id TEXT,
         request_id TEXT,
@@ -331,6 +334,7 @@ test("withAudit.record logs an event the wrapper didn't make, with the bound con
         operation TEXT NOT NULL,
         row_id TEXT,
         user_id TEXT,
+      actor_id TEXT,
         application_id TEXT,
         actor TEXT,
         old_data TEXT,
@@ -389,4 +393,26 @@ test("d1AuditLogTable types its context columns by name", () => {
   assert.equal(table.application_id.name, "application_id")
   // @ts-expect-error: only declared context columns exist
   void table.workspace_id
+})
+
+test("withAudit records who was acted for in user_id and who really acted in actor_id", async () => {
+  const { db, sqlite } = setupDb()
+  try {
+    await withAudit(db, auditLogs, { userId: "user:grace", actorId: "apikey:butler" }).insert(users, {
+      id: "u1",
+      name: "Ada",
+    })
+    await withAudit(db, auditLogs, { userId: "user:grace" }).insert(users, { id: "u2", name: "Bob" })
+
+    const logs = db.select().from(auditLogs).orderBy(asc(auditLogs.id)).all()
+    assert.deepEqual(
+      logs.map((l) => [l.user_id, l.actor_id]),
+      [
+        ["user:grace", "apikey:butler"],
+        ["user:grace", null],
+      ],
+    )
+  } finally {
+    sqlite.close()
+  }
 })

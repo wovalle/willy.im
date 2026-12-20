@@ -22,6 +22,7 @@ export const AUDIT_EVENT_BASE_COLUMNS = new Set([
   "subject_type",
   "subject_id",
   "user_id",
+  "actor_id",
   "data",
   "created_at",
 ])
@@ -115,6 +116,9 @@ export function buildAuditEventsWhere(
   if (filter.userId !== undefined) {
     conditions.push(eq(columns.user_id!, filter.userId))
   }
+  if (filter.actorId !== undefined) {
+    conditions.push(eq(columns.actor_id!, filter.actorId))
+  }
   for (const [key, value] of Object.entries(filter.context ?? {})) {
     if (!contextColumns.includes(key)) {
       throw new Error(`unknown audit context column "${key}"`)
@@ -146,6 +150,7 @@ export function toAuditEventRow(
     subjectType: (row.subject_type as string | null) ?? null,
     subjectId: (row.subject_id as string | null) ?? null,
     userId: (row.user_id as string | null) ?? null,
+    actorId: (row.actor_id as string | null) ?? null,
     data: row.data == null ? null : parse.data(row.data),
     createdAt: parse.createdAt(row.created_at),
     context: Object.fromEntries(

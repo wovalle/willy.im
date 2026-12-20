@@ -40,7 +40,7 @@ export type ContextInput = {
   principal: Principal | null
   tenantId: string | null
   caller: Caller
-  /** Who is really acting: `principal.actor.id` when impersonating, else `principal.id`. */
+  /** Who is really acting: `principal.actor.id` (an impersonator, an agent's key), else `principal.id`. */
   actor: string | null
 }
 
@@ -226,6 +226,8 @@ export type CallEvent<C = Context> = {
   ctx: C
   /** The parsed input, or the raw one when it failed to parse. */
   input: unknown
+  /** The method's declared `hints` (`readOnly`, `destructive`…); `{}` when it declares none. */
+  hints: Hints
   /**
    * Made by another operation through the `ctx.services` its service closes
    * over (the permission wasn't checked); false for a call that entered the app.
@@ -233,6 +235,8 @@ export type CallEvent<C = Context> = {
   internal: boolean
   surface: Surface
   ok: boolean
+  /** On success, what the caller got: checked and stripped at the edges, as returned in process. */
+  output?: unknown
   /** What the call threw: a 403/400/404 `Response`, an `Error`, … */
   error?: unknown
   ms: number

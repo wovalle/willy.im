@@ -316,10 +316,8 @@ export function createAuditAddContextColumnsSql(options: AuditInstallOptions = {
     "triggerFunctionName",
   )
 
+  // Always includes `actor_id`: with no options it upgrades an install from before that column.
   const contextColumns = normalizeContextColumns(options)
-  if (contextColumns.length === 0) {
-    throw new Error("createAuditAddContextColumnsSql requires at least one context column")
-  }
 
   const qualifiedAuditTable = qualifyName(auditTable, auditSchema)
   const qualifiedTriggerFunction = qualifyName(triggerFunctionName, auditSchema)

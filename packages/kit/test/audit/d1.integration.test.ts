@@ -497,3 +497,36 @@ test("d1 ignoreColumns / onlyColumns validation", () => {
     /at least one column to watch/,
   )
 })
+
+test("d1 triggers read actor_id from the audit context next to user_id", () => {
+  const sqlite = new Database(":memory:")
+  const db = drizzle({ client: sqlite })
+  try {
+    sqlite.exec(createD1AuditInstallSql())
+    sqlite.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL);`)
+    sqlite.exec(createAttachD1AuditTriggersSql([{ table: "users" }]))
+
+    withD1AuditedTransaction(
+      db,
+      "user:grace",
+      (tx) => {
+        tx.insert(users).values({ id: "u1", name: "Alice" }).run()
+      },
+      { context: { actor_id: "apikey:butler" } },
+    )
+    withD1AuditedTransaction(db, "user:grace", (tx) => {
+      tx.insert(users).values({ id: "u2", name: "Bob" }).run()
+    })
+
+    const logs = db.select().from(auditLogs).orderBy(asc(auditLogs.id)).all()
+    assert.deepEqual(
+      logs.map((l) => [l.user_id, l.actor_id]),
+      [
+        ["user:grace", "apikey:butler"],
+        ["user:grace", null],
+      ],
+    )
+  } finally {
+    sqlite.close()
+  }
+})

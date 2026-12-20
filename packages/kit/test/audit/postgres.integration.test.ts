@@ -661,3 +661,29 @@ test("ignoreColumns quotes awkward column names safely", async () => {
     await client.close()
   }
 })
+
+test("the trigger reads actor_id from app.actor_id next to user_id", async () => {
+  const client = new PGlite()
+  const db = drizzle({ client })
+  try {
+    await client.exec(createAuditInstallSql())
+    await client.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL);`)
+    await client.exec(createAttachAuditTriggersSql([{ table: "users" }]))
+
+    await withAuditedTransaction(db, "user:grace", (tx) => tx.insert(users).values({ id: "u1", name: "Ada" }), {
+      context: { actor_id: "apikey:butler" },
+    })
+    await withAuditedTransaction(db, "user:grace", (tx) => tx.insert(users).values({ id: "u2", name: "Bob" }))
+
+    const logs = await db.select().from(auditLogs).orderBy(asc(auditLogs.id))
+    assert.deepEqual(
+      logs.map((l) => [l.user_id, l.actor_id]),
+      [
+        ["user:grace", "apikey:butler"],
+        ["user:grace", null],
+      ],
+    )
+  } finally {
+    await client.close()
+  }
+})

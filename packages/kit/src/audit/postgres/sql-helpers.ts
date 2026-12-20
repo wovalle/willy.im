@@ -6,6 +6,12 @@ export const DEFAULT_EVENTS_TABLE = "audit_events"
 export const DEFAULT_CONTEXT_KEY = "app.user_id"
 export const DEFAULT_TRIGGER_FUNCTION = "drizzle_audit_trigger"
 export const DEFAULT_ROW_ID_COLUMN = "id"
+/**
+ * Who really acted, next to `user_id` (who it was done for). Null when they're
+ * the same. A built-in context column: triggers read it from the context like
+ * any other, so set it with `context: { actor_id }`.
+ */
+export const ACTOR_COLUMN = "actor_id"
 
 export function quoteIdent(value: string) {
   return `"${value.replaceAll('"', '""')}"`
@@ -44,8 +50,9 @@ export type ResolvedContextColumn = {
 export function normalizeContextColumns(
   options: { contextColumns?: AuditContextColumn[] },
 ): ResolvedContextColumn[] {
-  const resolved: ResolvedContextColumn[] = []
-  const seen = new Set<string>()
+  // `actor_id` comes first, always: who really acted, when not the user (an agent, an impersonator).
+  const resolved: ResolvedContextColumn[] = [{ column: ACTOR_COLUMN, sessionKey: "app.actor_id", index: false }]
+  const seen = new Set<string>([ACTOR_COLUMN])
   for (const entry of options.contextColumns ?? []) {
     const column = entry.column?.trim()
     if (!column) {
