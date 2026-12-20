@@ -211,6 +211,8 @@ export function createAuditInstallSql(options: AuditInstallOptions = {}) {
 CREATE TABLE IF NOT EXISTS ${qualifiedAuditTable} (
   ${tableColumns.join(",\n  ")}
 );`.trim(),
+    // A table installed before actor_id existed: the trigger function below writes it.
+    `ALTER TABLE ${qualifiedAuditTable} ADD COLUMN IF NOT EXISTS actor_id TEXT;`,
     ...indexStatements,
     buildTriggerFunctionSql(
       qualifiedAuditTable,

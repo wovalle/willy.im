@@ -687,3 +687,33 @@ test("the trigger reads actor_id from app.actor_id next to user_id", async () =>
     await client.close()
   }
 })
+
+test("re-running the install on a table from before actor_id adds the column, so audited writes keep working", async () => {
+  const client = new PGlite()
+  const db = drizzle({ client })
+  try {
+    await client.exec(`
+      CREATE TABLE audit_logs (
+        id BIGSERIAL PRIMARY KEY,
+        table_name TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        row_id TEXT,
+        user_id TEXT,
+        old_data JSONB,
+        new_data JSONB,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    `)
+    await client.exec(createAuditInstallSql())
+    await client.exec(createAttachAuditTriggersSql([{ table: "users" }]))
+
+    await withAuditedTransaction(db, "user:grace", (tx) => tx.insert(users).values({ id: "u1", name: "Ada" }), {
+      context: { actor_id: "apikey:butler" },
+    })
+    const [log] = await db.select().from(auditLogs)
+    assert.equal(log?.actor_id, "apikey:butler")
+  } finally {
+    await client.close()
+  }
+})

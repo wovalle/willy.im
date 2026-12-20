@@ -161,9 +161,9 @@ await withAuditedTransaction(db, principal.id, async (tx) => { /* ... */ }, {
   `audit_events` if you have it), then re-run `createAttachD1AuditTriggersSql…` so the
   triggers write it. If the table is in your drizzle schema, `drizzle-kit generate` writes the
   `ALTER` for you.
-- Postgres: `createAuditAddContextColumnsSql({ contextColumns })` adds `actor_id` (with your
-  other context columns) and regenerates the trigger function; add
-  `ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS actor_id TEXT;` for the events table.
+- Postgres: re-run the install SQL (`createAuditInstallSql`, `createAuditEventsInstallSql`, or
+  your `kit-audit generate` config): it adds `actor_id` to an existing table
+  (`ADD COLUMN IF NOT EXISTS`) and regenerates the trigger function.
 
 ## Context Columns
 
