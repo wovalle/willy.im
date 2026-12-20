@@ -1,5 +1,12 @@
 # @willyim/rbac
 
+## 0.4.19
+
+### Patch Changes
+
+- Updated dependencies [73c9059]
+  - @willyim/kit@0.20.0
+
 ## 0.4.18
 
 ### Patch Changes
