@@ -17,6 +17,12 @@ import { io } from "./io"
  * plaintext. Scopes are drawn from the app's declared product permission
  * catalog, and a key never carries more than its owner holds in the app — at
  * mint and at every validation. Enforcement is the app's job.
+ *
+ * A delegating key (`delegate: true`, an agent's key) may also act on behalf
+ * of another member of the app: validated with `onBehalfOf`, it answers as
+ * that member, with the scopes the key carries AND the member holds, and names
+ * itself as the `actor`. Apps then attribute the call to the member and audit
+ * the key as who really acted.
  */
 
 const USER_TOKEN_PREFIX = "wak_"
@@ -54,6 +60,7 @@ export const user_keys = declareService((ctx) => ({
           name: r.name,
           prefix: r.prefix,
           scopes: r.scopes ?? [],
+          delegate: r.delegate,
           status: statusOf({ revokedAt: r.revokedAt, expiresAt: r.expiresAt }),
           createdAt: r.createdAt.toISOString(),
           lastUsedAt: r.lastUsedAt?.toISOString() ?? null,
@@ -98,13 +105,14 @@ export const user_keys = declareService((ctx) => ({
         prefix,
         keyHash: await hashToken(token),
         scopes,
+        delegate: input.delegate,
         expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
       })
       await ctx.audit.record({
         table: "user_api_key",
         operation: "create",
         rowId: id,
-        after: { userId: input.userId, name, scopes },
+        after: { userId: input.userId, name, scopes, delegate: input.delegate },
       })
       return { id, token, prefix }
     },
@@ -140,13 +148,17 @@ export const user_keys = declareService((ctx) => ({
     {
       summary: "Validate a key presented to the app's API: an end-user key or an app token",
       description:
-        "Answers for both credentials an app's API accepts: an end-user key (`wak_`, `kind: \"user\"`) and an app token (`wat_`, `kind: \"app\"`: an IdP superadmin acting in this app, named by `issuedBy`). A miss is data, not an error: `valid: false` and a reason. A user key whose owner left the app or no longer holds every scope reads `revoked` rather than shrinking; an app token reads `revoked` once its issuer lost superadmin. Not audited: this is the hot path.",
+        "Answers for both credentials an app's API accepts: an end-user key (`wak_`, `kind: \"user\"`) and an app token (`wat_`, `kind: \"app\"`: an IdP superadmin acting in this app, named by `issuedBy`). A miss is data, not an error: `valid: false` and a reason. A user key whose owner left the app or no longer holds every scope reads `revoked` rather than shrinking; an app token reads `revoked` once its issuer lost superadmin. With `onBehalfOf` (an IdP user id), a delegating key answers as that member of the app: `userId` is theirs, `scopes` what both the key and they hold, `actor` the key; any other credential reads `not_delegating`, and a user who isn't a member `target_not_member`. Not audited: this is the hot path.",
       permission: "userkey:validate",
       hints: { readOnly: true },
       ...io("user_keys.validate"),
     },
-    async ({ token }) => {
-      if (token.startsWith(APP_TOKEN_PREFIX)) return validateAppToken(ctx, { app: ctx.app, token })
+    async ({ token, onBehalfOf }) => {
+      // An app token is a superadmin's: acting "on behalf of" someone with it would be acting as superadmin.
+      if (token.startsWith(APP_TOKEN_PREFIX)) {
+        if (onBehalfOf) return { valid: false as const, reason: "not_delegating" as const }
+        return validateAppToken(ctx, { app: ctx.app, token })
+      }
       if (!token.startsWith(USER_TOKEN_PREFIX)) return { valid: false as const, reason: "not_found" as const }
 
       // By hash, and scoped to the app: a key minted for app A never validates for app B.
@@ -178,6 +190,30 @@ export const user_keys = declareService((ctx) => ({
         return { valid: false as const, reason: "revoked" as const }
       }
 
+      const key = { keyId: row.id, workspaceId: row.workspaceId ?? null, name: row.name, delegate: row.delegate }
+      let subject: { userId: string; scopes: string[]; actor?: { keyId: string; name: string; ownerId: string } } = {
+        userId: row.userId,
+        scopes,
+      }
+      if (onBehalfOf) {
+        if (!row.delegate) {
+          ctx.logger.warn("userkey.not_delegating", { keyId: row.id, onBehalfOf })
+          return { valid: false as const, reason: "not_delegating" as const }
+        }
+        const targetHeld = await memberProductPermissions(ctx.db, onBehalfOf, ctx.app, catalog)
+        if (!targetHeld) {
+          ctx.logger.warn("userkey.target_not_member", { keyId: row.id, onBehalfOf })
+          return { valid: false as const, reason: "target_not_member" as const }
+        }
+        // Key scopes are concrete (a permission or one instance), so the
+        // intersection is the ones the target's grants (wildcards included) cover.
+        subject = {
+          userId: onBehalfOf,
+          scopes: scopes.filter((s) => appRbac.covers(targetHeld, [s])),
+          actor: { keyId: row.id, name: row.name, ownerId: row.userId },
+        }
+      }
+
       ctx.db
         .update(schema.userApiKey)
         .set({ lastUsedAt: new Date() })
@@ -188,15 +224,7 @@ export const user_keys = declareService((ctx) => ({
             error: err instanceof Error ? err.message : String(err),
           }),
         )
-      return {
-        valid: true as const,
-        kind: "user" as const,
-        keyId: row.id,
-        userId: row.userId,
-        workspaceId: row.workspaceId ?? null,
-        scopes,
-        name: row.name,
-      }
+      return { valid: true as const, kind: "user" as const, ...key, ...subject }
     },
   ),
 }))

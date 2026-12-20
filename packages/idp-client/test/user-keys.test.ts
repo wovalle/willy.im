@@ -38,6 +38,7 @@ const validKey = {
   workspaceId: "w_1",
   scopes: ["analytics:read"],
   name: "cli",
+  delegate: false,
 }
 
 describe("readApiKey", () => {
@@ -291,5 +292,59 @@ describe("createUserKeys", () => {
 
     await bounded.validate("wak_a") // evicted, so back to the wire
     expect(calls).toBe(4)
+  })
+
+  describe("on behalf of a member", () => {
+    const delegated = {
+      ...validKey,
+      userId: "u_grace",
+      delegate: true,
+      actor: { keyId: "k_1", name: "Butler", ownerId: "u_1" },
+    }
+    const onBehalfOf = (who: string) =>
+      new Request("https://api.luchy.test", {
+        headers: { authorization: "Bearer wak_butler", "On-Behalf-Of": who },
+      })
+
+    it("sends the On-Behalf-Of user to the IdP and answers as them, naming the key as actor", async () => {
+      const { keys, seen } = keysFor(() => json(delegated))
+      const result = await keys.authenticate(onBehalfOf("u_grace"), { scopes: ["analytics:read"] })
+
+      expect(await seen[0]?.clone().json()).toEqual({ token: "wak_butler", onBehalfOf: "u_grace" })
+      expect(result).toEqual({ ok: true, key: delegated })
+    })
+
+    it("sends no onBehalfOf without the header", async () => {
+      const { keys, seen } = keysFor(() => json(validKey))
+      await keys.authenticate(new Request("https://api.luchy.test", { headers: { authorization: "Bearer wak_butler" } }))
+      expect(await seen[0]?.clone().json()).toEqual({ token: "wak_butler" })
+    })
+
+    it("caches each member's verdict apart, and forget drops them all", async () => {
+      const { keys, seen } = keysFor(async (request) => {
+        const { onBehalfOf } = (await request.clone().json()) as { onBehalfOf?: string }
+        return json(onBehalfOf ? { ...delegated, userId: onBehalfOf } : validKey)
+      })
+
+      expect((await keys.validate("wak_butler", { onBehalfOf: "u_grace" })) as { userId: string }).toMatchObject({ userId: "u_grace" })
+      expect((await keys.validate("wak_butler", { onBehalfOf: "u_winner" })) as { userId: string }).toMatchObject({ userId: "u_winner" })
+      expect((await keys.validate("wak_butler")) as { userId: string }).toMatchObject({ userId: "u_1" })
+      await keys.validate("wak_butler", { onBehalfOf: "u_grace" })
+      expect(seen).toHaveLength(3)
+
+      await keys.forget("wak_butler")
+      await keys.validate("wak_butler", { onBehalfOf: "u_grace" })
+      await keys.validate("wak_butler")
+      expect(seen).toHaveLength(5)
+    })
+
+    it("is a 401 when the IdP refuses: a key that can't delegate, or a non-member", async () => {
+      const { keys } = keysFor(() => json({ valid: false, reason: "target_not_member" }))
+      expect(await keys.authenticate(onBehalfOf("u_stranger"))).toEqual({
+        ok: false,
+        status: 401,
+        reason: "target_not_member",
+      })
+    })
   })
 })

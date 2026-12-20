@@ -239,6 +239,130 @@ describe("end-user API keys", () => {
 })
 
 /**
+ * Delegating keys: an agent's key, minted with `delegate: true`, that acts on
+ * behalf of one of the app's members when validated with `onBehalfOf`. The
+ * answer is the member, with the scopes both the key and the member hold, and
+ * the key as the actor.
+ */
+describe("delegating end-user API keys", () => {
+  let h: TestHarness
+  let owner: { id: string }
+  let grace: { id: string }
+  let root: IdpPrincipal
+
+  const CATALOG = ["invoices:read", "invoices:write", "invoices:approve"]
+
+  beforeEach(async () => {
+    h = createTestHarness()
+    root = (await bootstrapAdminKey(h.ctx)).principal
+    await createApplication(h.ctx, { app: "acme", permissions: CATALOG })
+    owner = await createUser(h.ctx, { email: "willy@acme.test" })
+    grace = await createUser(h.ctx, { email: "grace@acme.test" })
+    await createMember(h.ctx, { app: "acme", userId: owner.id, role: "member", productPermissions: CATALOG })
+    await createMember(h.ctx, {
+      app: "acme",
+      userId: grace.id,
+      role: "member",
+      productPermissions: ["invoices:read", "invoices:approve"],
+    })
+  })
+  afterEach(() => h.close())
+
+  const keys = async () => (await kitContext(h.ctx, root, "acme")).services.user_keys
+  const mint = async (overrides: { delegate?: boolean; scopes?: string[]; workspaceId?: string } = {}) =>
+    (await keys()).mint({
+      userId: owner.id,
+      name: "Butler",
+      scopes: ["invoices:read", "invoices:write"],
+      delegate: true,
+      ...overrides,
+    })
+  const validate = async (token: string, onBehalfOf?: string) => (await keys()).validate({ token, onBehalfOf })
+
+  it("mints a delegating key, lists it as one, and audits it", async () => {
+    const minted = await mint()
+    await (await keys()).mint({ userId: owner.id, name: "CLI", scopes: ["invoices:read"] })
+
+    const listed = (await (await keys()).list({})).keys
+    expect(Object.fromEntries(listed.map((k) => [k.name, k.delegate]))).toEqual({ CLI: false, Butler: true })
+    const [created] = await h.ctx.db.select().from(schema.auditLog).where(eq(schema.auditLog.row_id, minted.id))
+    expect(JSON.parse(created!.new_data!)).toMatchObject({ delegate: true })
+  })
+
+  it("acts as the member it is sent for: their id, the scopes both hold, the key as actor", async () => {
+    const minted = await mint({ workspaceId: "ws_1" })
+    expect(await validate(minted.token, grace.id)).toEqual({
+      valid: true,
+      kind: "user",
+      keyId: minted.id,
+      name: "Butler",
+      delegate: true,
+      workspaceId: "ws_1",
+      userId: grace.id,
+      scopes: ["invoices:read"],
+      actor: { keyId: minted.id, name: "Butler", ownerId: owner.id },
+    })
+  })
+
+  it("acts as its owner without onBehalfOf, naming no actor", async () => {
+    const minted = await mint()
+    const verdict = await validate(minted.token)
+    expect(verdict).toMatchObject({ valid: true, userId: owner.id, delegate: true, scopes: ["invoices:read", "invoices:write"] })
+    expect(verdict).not.toHaveProperty("actor")
+  })
+
+  it("keeps every scope for a member who holds them all: an app admin", async () => {
+    await h.ctx.db
+      .update(schema.applicationMember)
+      .set({ role: "admin" })
+      .where(and(eq(schema.applicationMember.applicationId, "acme"), eq(schema.applicationMember.userId, grace.id)))
+    const minted = await mint()
+    expect(await validate(minted.token, grace.id)).toMatchObject({ scopes: ["invoices:read", "invoices:write"] })
+  })
+
+  it("refuses someone who isn't a member of the app", async () => {
+    const stranger = await createUser(h.ctx, { email: "stranger@else.test" })
+    const minted = await mint()
+    expect(await validate(minted.token, stranger.id)).toEqual({ valid: false, reason: "target_not_member" })
+    expect(await validate(minted.token, "no-such-user")).toEqual({ valid: false, reason: "target_not_member" })
+  })
+
+  it("refuses onBehalfOf on a key minted without delegate", async () => {
+    const minted = await mint({ delegate: false })
+    expect(await validate(minted.token, grace.id)).toEqual({ valid: false, reason: "not_delegating" })
+    expect(h.logs.find((l) => l.message === "userkey.not_delegating")?.fields).toMatchObject({ keyId: minted.id })
+  })
+
+  it("is revoked once its owner stops holding a scope it carries, whoever it acts for", async () => {
+    const minted = await mint()
+    await h.ctx.db
+      .update(schema.applicationMember)
+      .set({ productPermissions: ["invoices:read"] })
+      .where(and(eq(schema.applicationMember.applicationId, "acme"), eq(schema.applicationMember.userId, owner.id)))
+    expect(await validate(minted.token, grace.id)).toEqual({ valid: false, reason: "revoked" })
+  })
+
+  it("answers through the HTTP API with the SDK's schema, actor included", async () => {
+    const minted = await mint()
+    const ctx = await kitContext(h.ctx, root, "acme")
+    const { app } = await import("../app/kit.server")
+    const res = await app.handle(
+      new Request("https://idp.willy.im/api/user_keys.validate", {
+        method: "POST",
+        body: JSON.stringify({ token: minted.token, onBehalfOf: grace.id }),
+      }),
+      ctx,
+    )
+    expect(await res!.json()).toMatchObject({
+      valid: true,
+      userId: grace.id,
+      delegate: true,
+      actor: { keyId: minted.id, name: "Butler", ownerId: owner.id },
+    })
+  })
+})
+
+/**
  * Minting against a RESOURCE type. The app declares `kirby:thread` and where
  * to enumerate it; the IdP composes `<type>:<id>` grants and confirms each id
  * against that list at write time — so a key never carries a scope pointing at

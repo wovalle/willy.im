@@ -27,7 +27,7 @@
  * back-channel logout receiver.
  */
 
-import { grants } from "./claims.js"
+import { ActorSchema, grants, type Actor } from "./claims.js"
 import { createJwtVerifier } from "./jwt.js"
 
 export const PERMISSIONS_CLAIM = "https://willy.im/permissions"
@@ -65,6 +65,12 @@ export type VerifiedAccessToken = {
   permissions: string[]
   /** Space-delimited OAuth scopes on the token (openid/profile/…), if any. */
   scopes: string[]
+  /**
+   * Who really acts, from the RFC 8693 `act` claim: an IdP admin impersonating
+   * `sub`. Null when `sub` acts for themselves. Record it in the audit; never
+   * branch authorization on it.
+   */
+  actor: Actor | null
   /** Everything else on the token, for a caller that needs a raw claim. */
   claims: Record<string, unknown>
 }
@@ -124,6 +130,7 @@ export function createResourceServer(options: ResourceServerOptions) {
         app: typeof claims[APP_CLAIM] === "string" ? (claims[APP_CLAIM] as string) : null,
         permissions,
         scopes,
+        actor: ActorSchema.safeParse(claims.act).data ?? null,
         claims,
       },
     }

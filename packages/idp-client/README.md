@@ -370,7 +370,7 @@ const minted = await keys.create({
 // Check, on the request path.
 const auth = await keys.authenticate(request, { scopes: ["analytics:read"] })
 if (!auth.ok) return new Response(auth.reason, { status: auth.status })
-auth.key // { kind: "user", keyId, userId, workspaceId, scopes, name }, or an app token's
+auth.key // { kind: "user", keyId, userId, workspaceId, scopes, name, delegate, actor? }, or an app token's
 ```
 
 `authenticate` reads `Authorization: Bearer …`, then `X-API-Key`, and returns a
@@ -385,6 +385,43 @@ plaintext.
 
 Filter with `list({ userId, workspaceId })`, revoke with `revoke(id)`. Scope
 enforcement is the app's job — the IdP stores the scopes and reports them.
+
+### Agents acting for people: delegating keys
+
+An agent that calls the app for several people (a bot taking requests from a
+team) holds one **delegating key**, minted with `delegate: true`, and names the
+person on each request in the `On-Behalf-Of` header, as their IdP user id:
+
+```ts
+await keys.create({ userId: ownerId, name: "Butler", scopes: ["invoices:read", "invoices:write"], delegate: true })
+
+// The agent's request
+fetch("https://invoices.example/api/expenses.ingest", {
+  headers: { authorization: `Bearer ${butlerKey}`, "On-Behalf-Of": graceUserId },
+})
+```
+
+`authenticate` reads the header and sends it to the IdP (`validate(token, { onBehalfOf })`
+does the same by hand). The verdict is the person, not the key's owner:
+
+```ts
+{
+  kind: "user",
+  userId: "<grace>",                // who the call is for
+  scopes: [...],                    // what the key AND grace both hold, never more than either
+  workspaceId: "<the key's>",
+  delegate: true,
+  actor: { keyId, name: "Butler", ownerId }, // who really acted
+  // keyId, name: the key's
+}
+```
+
+Build the principal for `userId` and record `actor` as who acted (kit:
+`` actor: { id: `apikey:${key.actor.keyId}` } ``). The IdP refuses with `valid: false` and a
+reason: `not_delegating` for a key minted without `delegate: true` (and for an app token),
+`target_not_member` when the person isn't a member of the app. Like any user key, it reads
+`revoked` once its owner stops holding a scope it carries. Without the header a delegating
+key acts as its owner. Each person's verdict is cached on its own; `forget(token)` drops all of them.
 
 Only for **secret** credentials. A key embedded in a web page — an analytics
 ingest token, say — identifies a site rather than a user, cannot be kept secret,

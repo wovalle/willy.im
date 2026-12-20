@@ -78,7 +78,9 @@ export {
 
 export {
   createUserKeys,
+  ON_BEHALF_OF_HEADER,
   readApiKey,
+  readOnBehalfOf,
   type AuthenticatedKey,
   type AuthenticateOptions,
   type AuthenticateResult,

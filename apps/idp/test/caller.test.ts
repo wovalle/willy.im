@@ -132,7 +132,11 @@ describe("principalFrom", () => {
     // Both people land in the trail: who acted, and as whom.
     await (await kitContext(h.ctx, principal, "acme")).audit.record({ table: "user", operation: "update" })
     const [row] = await h.ctx.db.select().from(schema.auditLog)
-    expect(row).toMatchObject({ user_id: admin.id, actor: `user:${admin.id} as user:${target.id}` })
+    expect(row).toMatchObject({
+      user_id: target.id,
+      actor_id: `user:${admin.id}`,
+      actor: `user:${admin.id} as user:${target.id}`,
+    })
   })
 
   it("resolves a scoped key to one membership holding its permissions", async () => {

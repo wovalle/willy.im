@@ -78,6 +78,15 @@ describe("app tokens", () => {
   const validate = async (token: string, app = "acme") =>
     (await kitContext(h.ctx, root.principal, app)).services.user_keys.validate({ token })
 
+  it("refuses to act on behalf of anyone: an app token is not a delegating key", async () => {
+    const token = await minted()
+    const verdict = await (await kitContext(h.ctx, root.principal, "acme")).services.user_keys.validate({
+      token: token.token,
+      onBehalfOf: "someone",
+    })
+    expect(verdict).toEqual({ valid: false, reason: "not_delegating" })
+  })
+
   describe("minting", () => {
     it('mints a wat_ token holding ["*"] for an hour by default, storing only its hash', async () => {
       const token = await minted()

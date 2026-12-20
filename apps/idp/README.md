@@ -130,6 +130,10 @@ request, and an OAuth callback carries none).
 - **API keys** with scoped permissions — machine-readable keys the IdP issues on
   behalf of a workspace or user. Carry the same `permissions[]` model as tokens,
   so they can fully replace app-managed key systems (e.g. tracker ingestion keys).
+  A **delegating key** (`user_keys.mint` with `delegate: true`) is an agent's: sent
+  with `On-Behalf-Of: <user id>`, it validates as that member of the app, with the
+  scopes both the key and the member hold, and `actor` naming the key, so the app
+  attributes the call to the person and audits the agent as who acted.
 - A management API so agents can provision users/workspaces on your behalf:
   every capability is one [`@willyim/kit`](../../packages/kit/README.md) method,
   served to the console in process, over HTTP (`POST /apps/<app>/api/<service>.<method>`

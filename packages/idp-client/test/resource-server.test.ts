@@ -70,6 +70,18 @@ describe("createResourceServer.verify", () => {
     })
   })
 
+  it("names no actor when the user acts for themselves", async () => {
+    const { rs, mint } = await setup()
+    const r = await rs.verify(await mint(goodClaims()))
+    expect(r.ok && r.token.actor).toBeNull()
+  })
+
+  it("surfaces the act claim as the actor while an admin impersonates", async () => {
+    const { rs, mint } = await setup()
+    const r = await rs.verify(await mint(goodClaims({ act: { sub: "user_admin", email: "admin@idp.test" } })))
+    expect(r.ok && r.token.actor).toEqual({ sub: "user_admin", email: "admin@idp.test" })
+  })
+
   it("rejects a wrong audience — a token for another resource", async () => {
     const { rs, mint } = await setup()
     const r = await rs.verify(await mint(goodClaims({ aud: "https://other.example/mcp" })))
