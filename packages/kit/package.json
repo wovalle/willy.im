@@ -23,6 +23,10 @@
       "types": "./dist/assistant.d.ts",
       "default": "./dist/assistant.js"
     },
+    "./assistant/drizzle": {
+      "types": "./dist/assistant/drizzle.d.ts",
+      "default": "./dist/assistant/drizzle.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"

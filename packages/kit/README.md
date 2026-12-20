@@ -634,9 +634,35 @@ if (res) return res
   rewrites inputs (cap a row limit, say).
 - **`ThreadStore`** is yours: `open`, `thread`, `list`, `messages`, `save` (upsert by
   message id, never touching another thread's ids), already scoped to the caller. Assistant message ids are minted on the server.
+  On SQLite (D1) use the one below.
 - `path` (default `/assistant`), `maxSteps` (default 8), `onError(error, threadId)`.
 - For another runtime, `aiTools(tools(app, ctx), options)` gives the same AI SDK tools
   without the handler.
+
+#### Threads on D1: `@willyim/kit/assistant/drizzle`
+
+Declare the two tables in your drizzle schema, so drizzle-kit migrates them with the rest,
+and open a store per caller:
+
+```ts
+// db/schema.ts
+import { assistantTables } from "@willyim/kit/assistant/drizzle"
+export const { assistantThreads, assistantMessages } = assistantTables()
+
+// in caller:
+import { drizzleThreadStore } from "@willyim/kit/assistant/drizzle"
+store: drizzleThreadStore(db, { assistantThreads, assistantMessages }, {
+  owner: `user:${session.sub}`, // every read and write is scoped to it
+  scope: projectId, // optional: what a new thread is about
+}),
+```
+
+- `assistant_threads`: `id`, `owner`, `scope`, `title`, `created_at`, `updated_at`;
+  `assistant_messages`: `id`, `thread_id` (cascade), `seq`, `role`, `parts` (JSON).
+  Rename them with `assistantTables({ threads, messages })`.
+- `list` returns the owner's newest 30 (`limit`), whatever their scope. A new thread's title is
+  the first 80 characters of its first message (`title: (first) => string | null` to change).
+- Works on any drizzle SQLite driver: D1, better-sqlite3, libsql.
 
 ## Principals and tenants
 
@@ -1074,6 +1100,7 @@ Install only `@willyim/kit`:
 | `@willyim/kit/collection/drizzle`                                                     | `cursorWhere`, `orderFor`: keyset paging for a collection (peer: `drizzle-orm`)    |
 | `@willyim/kit/mcp`                                                                    | `toMcpServer`, `mcpHandler` (peer: `@modelcontextprotocol/sdk`)                    |
 | `@willyim/kit/assistant`                                                              | `assistantHandler`, `aiTools`: a chat assistant over the tools (peer: `ai`)        |
+| `@willyim/kit/assistant/drizzle`                                                      | `assistantTables`, `drizzleThreadStore`: assistant threads on D1/SQLite             |
 | `@willyim/kit/react`                                                                  | `createPermissionsHook`                                                            |
 | `@willyim/kit/log`                                                                    | `configureLog`, `getLogger`, `withLogContext`: JSON logs on LogTape                |
 | `@willyim/kit/idp` (`/drizzle`, `/react-router`, `/schemas`)                          | `@willyim/idp`                                                                     |
