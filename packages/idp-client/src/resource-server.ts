@@ -23,11 +23,12 @@
  * are), so the app looks nothing up — it reads a claim and matches it with
  * `grants()` like everywhere else.
  *
- * The JWKS is cached and refetched once on an unknown `kid`, which is how a key
- * rotation at the IdP is picked up without a restart.
+ * The signature check and JWKS caching live in `./jwt.ts`, shared with the
+ * back-channel logout receiver.
  */
 
 import { grants } from "./claims.js"
+import { createJwtVerifier } from "./jwt.js"
 
 export const PERMISSIONS_CLAIM = "https://willy.im/permissions"
 export const APP_CLAIM = "https://willy.im/app"
@@ -72,95 +73,17 @@ export type AuthResult =
   | { ok: true; token: VerifiedAccessToken }
   | { ok: false; status: 401 | 403; error: string; description: string }
 
-const DEFAULT_JWKS_TTL_MS = 600_000
 const DEFAULT_LEEWAY_S = 60
 
-type Jwk = {
-  kid?: string
-  kty: string
-  crv?: string
-  alg?: string
-  x?: string
-  y?: string
-  n?: string
-  e?: string
-}
-
-function b64urlToBytes(s: string): Uint8Array {
-  const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4))
-  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad)
-  const out = new Uint8Array(b.length)
-  for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i)
-  return out
-}
-
-function decodeJson(segment: string): Record<string, unknown> {
-  return JSON.parse(new TextDecoder().decode(b64urlToBytes(segment)))
-}
-
-/** The WebCrypto import + verify params for the algorithms the IdP may sign with. */
-function algParams(
-  alg: string,
-  jwk: Jwk,
-): { importAlg: EcKeyImportParams | RsaHashedImportParams | Algorithm; verifyAlg: AlgorithmIdentifier | EcdsaParams | RsaPssParams } | null {
-  switch (alg) {
-    case "EdDSA":
-      return { importAlg: { name: "Ed25519" }, verifyAlg: { name: "Ed25519" } }
-    case "ES256":
-      return { importAlg: { name: "ECDSA", namedCurve: "P-256" }, verifyAlg: { name: "ECDSA", hash: "SHA-256" } }
-    case "RS256":
-      return {
-        importAlg: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-        verifyAlg: { name: "RSASSA-PKCS1-v1_5" },
-      }
-    default:
-      return jwk.kty ? null : null
-  }
-}
-
 export function createResourceServer(options: ResourceServerOptions) {
-  const doFetch = options.fetch ?? fetch
   const now = options.now ?? (() => Date.now())
-  const jwksUrl = options.jwksUrl ?? `${options.issuer.replace(/\/$/, "")}/jwks`
-  const jwksTtlMs = options.jwksTtlMs ?? DEFAULT_JWKS_TTL_MS
   const leeway = (options.leewaySeconds ?? DEFAULT_LEEWAY_S) * 1000
-
-  let jwks: { at: number; keys: Jwk[] } | null = null
-
-  async function loadJwks(force: boolean): Promise<Jwk[]> {
-    if (!force && jwks && now() - jwks.at < jwksTtlMs) return jwks.keys
-    const res = await doFetch(jwksUrl)
-    if (!res.ok) throw new Error(`jwks fetch failed: ${res.status}`)
-    const body = (await res.json()) as { keys?: Jwk[] }
-    jwks = { at: now(), keys: body.keys ?? [] }
-    return jwks.keys
-  }
-
-  /** Find the signing key by kid, refetching ONCE on a miss to catch rotation. */
-  async function keyFor(kid: string | undefined): Promise<Jwk | null> {
-    const pick = (keys: Jwk[]) => keys.find((k) => (kid ? k.kid === kid : true)) ?? null
-    let key = pick(await loadJwks(false))
-    if (!key) key = pick(await loadJwks(true))
-    return key
-  }
-
-  async function verifySignature(
-    header: { alg: string; kid?: string },
-    signingInput: string,
-    signature: Uint8Array,
-  ): Promise<boolean> {
-    const jwk = await keyFor(header.kid)
-    if (!jwk) return false
-    const params = algParams(header.alg, jwk)
-    if (!params) return false
-    const key = await crypto.subtle.importKey("jwk", jwk as JsonWebKey, params.importAlg as never, false, ["verify"])
-    return crypto.subtle.verify(
-      params.verifyAlg as never,
-      key,
-      signature as unknown as BufferSource,
-      new TextEncoder().encode(signingInput) as unknown as BufferSource,
-    )
-  }
+  const jwt = createJwtVerifier({
+    jwksUrl: options.jwksUrl ?? `${options.issuer.replace(/\/$/, "")}/jwks`,
+    jwksTtlMs: options.jwksTtlMs,
+    fetch: options.fetch,
+    now,
+  })
 
   /**
    * Verifies a raw bearer token. Returns a discriminated result rather than
@@ -168,28 +91,11 @@ export function createResourceServer(options: ResourceServerOptions) {
    * 403; everything about the token being absent or bad is a 401.
    */
   async function verify(token: string): Promise<AuthResult> {
-    const parts = token.split(".")
-    if (parts.length !== 3) {
-      return { ok: false, status: 401, error: "invalid_token", description: "Not a JWT." }
+    const verified = await jwt.verify(token)
+    if (!verified.ok) {
+      return { ok: false, status: 401, error: "invalid_token", description: verified.description }
     }
-    let header: { alg: string; kid?: string }
-    let claims: Record<string, unknown>
-    try {
-      header = decodeJson(parts[0]!) as { alg: string; kid?: string }
-      claims = decodeJson(parts[1]!)
-    } catch {
-      return { ok: false, status: 401, error: "invalid_token", description: "Malformed JWT." }
-    }
-
-    let valid = false
-    try {
-      valid = await verifySignature(header, `${parts[0]}.${parts[1]}`, b64urlToBytes(parts[2]!))
-    } catch {
-      valid = false
-    }
-    if (!valid) {
-      return { ok: false, status: 401, error: "invalid_token", description: "Bad signature." }
-    }
+    const { claims } = verified
 
     if (claims.iss !== options.issuer) {
       return { ok: false, status: 401, error: "invalid_token", description: "Wrong issuer." }
