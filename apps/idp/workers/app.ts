@@ -36,7 +36,7 @@ const handler = {
 
     // Host-aware: a request on a vanity IdP domain (IDP_EXTRA_DOMAINS)
     // gets that host as issuer/cookies/passkey RP.
-    const auth = createAuthService(baseCtx, request.url)
+    const auth = createAuthService(baseCtx, request.url, { waitUntil: (p) => ctx.waitUntil(p) })
     // Listing tokens are signed for the canonical issuer regardless of which
     // vanity host served the request: an app verifies `iss` against one value.
     const resources = createResourceLister({

@@ -79,6 +79,10 @@ export const ApplicationSchema = z.object({
     .array(z.string())
     .describe("Protected resource URIs (e.g. the app's MCP server) — valid `resource` audiences for access tokens"),
   redirectUris: z.array(z.string()),
+  backchannelLogoutUri: z
+    .string()
+    .nullable()
+    .describe("Where the IdP POSTs OIDC back-channel logout tokens for this app; null for none"),
   disabled: z.boolean(),
   createdAt: z.string().describe("ISO 8601 timestamp"),
 })
@@ -139,6 +143,14 @@ export const UpdateApplicationInput = z.object({
     .array(z.string().url())
     .optional()
     .describe("Replace the app's protected resource URIs — absolute https, no fragment"),
+  backchannelLogoutUri: z
+    .string()
+    .url()
+    .nullable()
+    .optional()
+    .describe(
+      "Where the IdP POSTs OIDC back-channel logout tokens (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment. null removes it",
+    ),
 })
 
 export const ClientSecretSchema = z.object({
@@ -489,6 +501,10 @@ export const FindUserInput = z
   .object({ id: z.string().min(1).optional(), email: z.string().trim().email().optional() })
   .refine((v) => !!v.id !== !!v.email, "give exactly one of id or email")
 export const FoundUserSchema = z.object({ user: UserSchema.nullable() })
+export const SignedOutSchema = z.object({
+  ok: z.literal(true),
+  sessions: z.number().int().describe("How many IdP sessions were ended"),
+})
 export const ImpersonationSchema = z.object({
   setCookies: z
     .array(z.string())
@@ -577,6 +593,7 @@ export const methods = {
   "users.list": { scope: "idp", input: undefined, output: UserListSchema },
   "users.find": { scope: "idp", input: FindUserInput, output: FoundUserSchema },
   "users.impersonate": { scope: "app", input: UserIdInput, output: ImpersonationSchema },
+  "users.sign_out_everywhere": { scope: "idp", input: UserIdInput, output: SignedOutSchema },
 
   "audit.list": { scope: "app", input: ListAuditInput, output: AuditListSchema },
 } as const satisfies Record<string, MethodDef>

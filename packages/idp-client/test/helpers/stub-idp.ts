@@ -4,7 +4,15 @@
  * request counters it keeps.
  */
 
+import { BACKCHANNEL_LOGOUT_EVENT } from "../../src/backchannel-logout.js"
 import { PERMISSIONS_CLAIM, WORKSPACES_CLAIM } from "../../src/claims.js"
+
+const b64url = (bytes: Uint8Array) => {
+  let s = ""
+  for (const b of bytes) s += String.fromCharCode(b)
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+}
+const b64json = (value: unknown) => b64url(new TextEncoder().encode(JSON.stringify(value)))
 
 export type StubClaims = {
   sub: string
@@ -60,6 +68,13 @@ export function createStubIdp(options: StubIdpOptions = {}) {
     userinfoStatus: null as number | null,
     counters: { discovery: 0, token: 0, refresh: 0, userinfo: 0, endSession: 0 },
     lastTokenRequest: null as Record<string, string> | null,
+  }
+
+  // The IdP's OIDC signing key: what its logout tokens are signed with.
+  const signingKey = crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]) as Promise<CryptoKeyPair>
+  async function jwks() {
+    const jwk = (await crypto.subtle.exportKey("jwk", (await signingKey).publicKey)) as JsonWebKey & { kid?: string }
+    return { keys: [{ ...jwk, kid: "k1", alg: "EdDSA" }] }
   }
 
   let sequence = 0
@@ -173,6 +188,8 @@ export function createStubIdp(options: StubIdpOptions = {}) {
       return json(userinfoPayload())
     }
 
+    if (path === `${issuer}/jwks`) return json(await jwks())
+
     if (path === endpoints.endSession) {
       state.counters.endSession++
       return new Response(null, { status: 302 })
@@ -193,6 +210,33 @@ export function createStubIdp(options: StubIdpOptions = {}) {
     },
     get lastTokenRequest() {
       return state.lastTokenRequest
+    },
+
+    /**
+     * A back-channel logout token as the IdP signs it: `typ: logout+jwt`, the
+     * event, `aud` this client. `claims` overrides or (as `undefined`) removes
+     * any claim; `header` overrides the JOSE header.
+     */
+    async logoutToken(
+      claims: Record<string, unknown> = {},
+      opts: { header?: Record<string, unknown>; iat?: number } = {},
+    ): Promise<string> {
+      const iat = opts.iat ?? Math.floor(Date.now() / 1000)
+      const payload: Record<string, unknown> = {
+        iss: issuer,
+        aud: clientId,
+        sub: state.claims.sub,
+        sid: "idp_session_1",
+        iat,
+        exp: iat + 120,
+        jti: mint("jti"),
+        events: { [BACKCHANNEL_LOGOUT_EVENT]: {} },
+        ...claims,
+      }
+      for (const key of Object.keys(payload)) if (payload[key] === undefined) delete payload[key]
+      const input = `${b64json({ alg: "EdDSA", kid: "k1", typ: "logout+jwt", ...opts.header })}.${b64json(payload)}`
+      const signature = await crypto.subtle.sign({ name: "Ed25519" }, (await signingKey).privateKey, new TextEncoder().encode(input))
+      return `${input}.${b64url(new Uint8Array(signature))}`
     },
 
     /** Grant permissions as the IdP would, so the next `/userinfo` sees them. */

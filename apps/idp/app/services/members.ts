@@ -199,6 +199,8 @@ export const members = declareService((ctx) => {
     remove: method(
       {
         summary: "Remove a member from the app (never the last admin)",
+        description:
+          "The app is told at once: a back-channel logout token (`sub`, no `sid`) goes to its `backchannelLogoutUri` when it registered one.",
         permission: "member:manage",
         hints: { destructive: true },
         ...io("members.remove"),
@@ -214,6 +216,21 @@ export const members = declareService((ctx) => {
           fail(409, "Can't remove the last admin — promote someone else first.")
         await ctx.db.delete(schema.applicationMember).where(memberWhere(userId))
         await ctx.audit.record({ table: "application_member", operation: "delete", rowId: userId })
+        // Their IdP session lives on, so no session hook tells the app: send its
+        // back-channel logout ourselves. Best-effort, never fails the removal.
+        try {
+          const registration = await getApplicationByApp(ctx, ctx.app)
+          if (registration)
+            await ctx.betterAuth.api.sendLogoutTokens({
+              body: { userId, clientIds: [registration.clientId] },
+            })
+        } catch (err) {
+          ctx.logger.warn("backchannel_logout.not_sent", {
+            app: ctx.app,
+            userId,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        }
         return { ok: true as const }
       },
     ),

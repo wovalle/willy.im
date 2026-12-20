@@ -84,8 +84,8 @@ return requestHandler(request, {
 })
 ```
 
-**`app/routes/auth.$.tsx`** — serves `/auth/login`, `/auth/callback`, `/auth/logout`
-and `/auth/me`:
+**`app/routes/auth.$.tsx`** — serves `/auth/login`, `/auth/callback`, `/auth/logout`,
+`/auth/me` and `/auth/backchannel-logout` ([below](#back-channel-logout)):
 
 ```ts
 import { createAuthRoute } from "@willyim/idp/react-router"
@@ -159,7 +159,8 @@ not session-lengths. The per-freshness `/userinfo` call doubles as a liveness
 ping, which is how revocation reaches the app.
 
 Instant revocation is a row delete: `idp.destroyAllSessions(sub)` logs a subject
-out of every browser on their next request.
+out of every browser on their next request. [Back-channel logout](#back-channel-logout)
+lets the IdP do it for you.
 
 ## Session lifetimes
 
@@ -193,6 +194,7 @@ idp.startLogin({ redirectUri, next?, prompt?, loginHint? }): Promise<{ url, head
 idp.completeLogin(request, { redirectUri }): Promise<{ session, headers, next }>
 idp.destroySession(request): Promise<Headers>
 idp.destroyAllSessions(sub): Promise<void>
+idp.backchannelLogout(request): Promise<Response>   // the IdP's logout POST, answered
 idp.logout(request, { redirectTo?, idpLogout? }): Promise<{ headers, url }>
 idp.client: IdpClient
 ```
@@ -288,6 +290,40 @@ RP-initiated logout needs the OAuth client registered for it at the IdP:
 
 Until both are configured, pass `idpLogout: false` to `createAuthRoute` to keep
 logout app-local.
+
+## Back-channel logout
+
+When someone's access to your app ends at the IdP — they sign out there, a
+superadmin signs them out everywhere, an impersonation ends, or they are removed
+from your app — the IdP POSTs a logout token
+([OIDC Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html))
+to your app, and their sessions here end at once instead of at the next
+`/userinfo` refresh.
+
+`createAuthRoute` serves it at `<basePath>/backchannel-logout` (`/auth/backchannel-logout`
+by default). It takes `logout_token` from the form body, verifies it against the
+IdP's JWKS (from discovery) and checks `iss` (your `issuer`), `aud` (your `clientId`),
+the `http://schemas.openid.net/event/backchannel-logout` event, no `nonce`, an
+`iat` under five minutes old and `typ: logout+jwt` when present. Then it calls
+`destroyAllSessions(sub)`. It answers 200 on success, 400 `{ error: "invalid_request" }`
+for anything else, both with `Cache-Control: no-store`; GET is a 405. Without
+react-router, hand the POST to `idp.backchannelLogout(request)`.
+
+The token's `sid` names one IdP session, but the session store doesn't record it,
+so every session of `sub` in your app ends. A token from a member removal has no
+`sid`.
+
+Register the URI once, with a key that holds `app:update` in your app:
+
+```ts
+const api = createManagementApi({ baseUrl: "https://idp.willy.im", token: env.IDP_MANAGEMENT_KEY })
+await api.call("applications.update", { backchannelLogoutUri: "https://app.example.com/auth/backchannel-logout" }, { app: "notes" })
+// null removes it
+```
+
+It must be absolute https with no fragment, and reachable from the IdP. An app
+with no URI registered keeps working; it notices a lost session at its next
+token refresh.
 
 ## Testing
 
@@ -552,7 +588,7 @@ app's own resource list can't be read.
 | `user_keys` | `list`, `mint`, `revoke`, `validate` |
 | `app_tokens` | `mint` |
 | `identities` | `resolve`; `list`, `link`, `unlink` (IdP level) |
-| `users` | `list`, `find` (IdP level); `impersonate` (console only) |
+| `users` | `list`, `find`, `sign_out_everywhere` (IdP level); `impersonate` (console only) |
 | `audit` | `list` |
 
 ### Admin keys

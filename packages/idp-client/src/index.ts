@@ -117,6 +117,8 @@ export {
   type AuthResult,
 } from "./resource-server.js"
 
+export { BACKCHANNEL_LOGOUT_EVENT } from "./backchannel-logout.js"
+
 export { parseDuration, type Duration } from "./duration.js"
 export {
   clearCookie,
