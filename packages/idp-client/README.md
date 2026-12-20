@@ -84,8 +84,8 @@ return requestHandler(request, {
 })
 ```
 
-**`app/routes/auth.$.tsx`** — serves `/auth/login`, `/auth/callback`, `/auth/logout`
-and `/auth/me`:
+**`app/routes/auth.$.tsx`** — serves `/auth/login`, `/auth/callback`, `/auth/logout`,
+`/auth/me` and `/auth/backchannel-logout` ([below](#back-channel-logout)):
 
 ```ts
 import { createAuthRoute } from "@willyim/idp/react-router"
@@ -159,7 +159,8 @@ not session-lengths. The per-freshness `/userinfo` call doubles as a liveness
 ping, which is how revocation reaches the app.
 
 Instant revocation is a row delete: `idp.destroyAllSessions(sub)` logs a subject
-out of every browser on their next request.
+out of every browser on their next request. [Back-channel logout](#back-channel-logout)
+lets the IdP do it for you.
 
 ## Session lifetimes
 
@@ -193,6 +194,7 @@ idp.startLogin({ redirectUri, next?, prompt?, loginHint? }): Promise<{ url, head
 idp.completeLogin(request, { redirectUri }): Promise<{ session, headers, next }>
 idp.destroySession(request): Promise<Headers>
 idp.destroyAllSessions(sub): Promise<void>
+idp.backchannelLogout(request): Promise<Response>   // the IdP's logout POST, answered
 idp.logout(request, { redirectTo?, idpLogout? }): Promise<{ headers, url }>
 idp.client: IdpClient
 ```
@@ -289,6 +291,40 @@ RP-initiated logout needs the OAuth client registered for it at the IdP:
 Until both are configured, pass `idpLogout: false` to `createAuthRoute` to keep
 logout app-local.
 
+## Back-channel logout
+
+When someone's access to your app ends at the IdP — they sign out there, a
+superadmin signs them out everywhere, an impersonation ends, or they are removed
+from your app — the IdP POSTs a logout token
+([OIDC Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html))
+to your app, and their sessions here end at once instead of at the next
+`/userinfo` refresh.
+
+`createAuthRoute` serves it at `<basePath>/backchannel-logout` (`/auth/backchannel-logout`
+by default). It takes `logout_token` from the form body, verifies it against the
+IdP's JWKS (from discovery) and checks `iss` (your `issuer`), `aud` (your `clientId`),
+the `http://schemas.openid.net/event/backchannel-logout` event, no `nonce`, an
+`iat` under five minutes old and `typ: logout+jwt` when present. Then it calls
+`destroyAllSessions(sub)`. It answers 200 on success, 400 `{ error: "invalid_request" }`
+for anything else, both with `Cache-Control: no-store`; GET is a 405. Without
+react-router, hand the POST to `idp.backchannelLogout(request)`.
+
+The token's `sid` names one IdP session, but the session store doesn't record it,
+so every session of `sub` in your app ends. A token from a member removal has no
+`sid`.
+
+Register the URI once, with a key that holds `app:update` in your app:
+
+```ts
+const api = createManagementApi({ baseUrl: "https://idp.willy.im", token: env.IDP_MANAGEMENT_KEY })
+await api.call("applications.update", { backchannelLogoutUri: "https://app.example.com/auth/backchannel-logout" }, { app: "notes" })
+// null removes it
+```
+
+It must be absolute https with no fragment, and reachable from the IdP. An app
+with no URI registered keeps working; it notices a lost session at its next
+token refresh.
+
 ## Testing
 
 Inject `fetch` and use the in-memory store; nothing needs the network.
@@ -334,7 +370,7 @@ const minted = await keys.create({
 // Check, on the request path.
 const auth = await keys.authenticate(request, { scopes: ["analytics:read"] })
 if (!auth.ok) return new Response(auth.reason, { status: auth.status })
-auth.key // { kind: "user", keyId, userId, workspaceId, scopes, name }, or an app token's
+auth.key // { kind: "user", keyId, userId, workspaceId, scopes, name, delegate, actor? }, or an app token's
 ```
 
 `authenticate` reads `Authorization: Bearer …`, then `X-API-Key`, and returns a
@@ -349,6 +385,43 @@ plaintext.
 
 Filter with `list({ userId, workspaceId })`, revoke with `revoke(id)`. Scope
 enforcement is the app's job — the IdP stores the scopes and reports them.
+
+### Agents acting for people: delegating keys
+
+An agent that calls the app for several people (a bot taking requests from a
+team) holds one **delegating key**, minted with `delegate: true`, and names the
+person on each request in the `On-Behalf-Of` header, as their IdP user id:
+
+```ts
+await keys.create({ userId: ownerId, name: "Butler", scopes: ["invoices:read", "invoices:write"], delegate: true })
+
+// The agent's request
+fetch("https://invoices.example/api/expenses.ingest", {
+  headers: { authorization: `Bearer ${butlerKey}`, "On-Behalf-Of": graceUserId },
+})
+```
+
+`authenticate` reads the header and sends it to the IdP (`validate(token, { onBehalfOf })`
+does the same by hand). The verdict is the person, not the key's owner:
+
+```ts
+{
+  kind: "user",
+  userId: "<grace>",                // who the call is for
+  scopes: [...],                    // what the key AND grace both hold, never more than either
+  workspaceId: "<the key's>",
+  delegate: true,
+  actor: { keyId, name: "Butler", ownerId }, // who really acted
+  // keyId, name: the key's
+}
+```
+
+Build the principal for `userId` and record `actor` as who acted (kit:
+`` actor: { id: `apikey:${key.actor.keyId}` } ``). The IdP refuses with `valid: false` and a
+reason: `not_delegating` for a key minted without `delegate: true` (and for an app token),
+`target_not_member` when the person isn't a member of the app. Like any user key, it reads
+`revoked` once its owner stops holding a scope it carries. Without the header a delegating
+key acts as its owner. Each person's verdict is cached on its own; `forget(token)` drops all of them.
 
 Only for **secret** credentials. A key embedded in a web page — an analytics
 ingest token, say — identifies a site rather than a user, cannot be kept secret,
@@ -552,7 +625,7 @@ app's own resource list can't be read.
 | `user_keys` | `list`, `mint`, `revoke`, `validate` |
 | `app_tokens` | `mint` |
 | `identities` | `resolve`; `list`, `link`, `unlink` (IdP level) |
-| `users` | `list`, `find` (IdP level); `impersonate` (console only) |
+| `users` | `list`, `find`, `sign_out_everywhere` (IdP level); `impersonate` (console only) |
 | `audit` | `list` |
 
 ### Admin keys

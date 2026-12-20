@@ -23,7 +23,7 @@ function resolveColumns(options?: D1AuditEventsTableOptions): AuditContextColumn
 
   for (const entry of options?.contextColumns ?? []) {
     const column = entry.column?.trim()
-    if (column && !seen.has(column)) {
+    if (column && column !== "actor_id" && !seen.has(column)) {
       seen.add(column)
       columns.push({ ...entry, column })
     }
@@ -45,6 +45,7 @@ export type D1AuditEventsColumns<C extends string = never> = {
   subject_type: Text
   subject_id: Text
   user_id: Text
+  actor_id: Text
   data: Text
   created_at: HasDefault<NotNull<Text>>
 } & { [K in C]: Text }
@@ -68,6 +69,7 @@ export function d1AuditEventsTable<const C extends string = never>(
     subject_type: text("subject_type"),
     subject_id: text("subject_id"),
     user_id: text("user_id"),
+    actor_id: text("actor_id"),
     ...contextDefs,
     data: text("data"),
     created_at: text("created_at").notNull().default(sql`(datetime('now'))`),

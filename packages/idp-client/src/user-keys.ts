@@ -17,6 +17,11 @@
  *    and checks required scopes, returning a discriminated result rather than
  *    throwing, so the caller decides what a 401 looks like.
  *
+ * A delegating key (minted with `delegate: true`, an agent's key) may also act
+ * on behalf of one of the app's members: the request carries the member's IdP
+ * user id in `On-Behalf-Of`, and the IdP answers as that member, with the
+ * scopes the key and the member both hold, plus `actor` naming the key.
+ *
  * The same validation answers for app tokens (`wat_…`, see `./app-tokens.ts`):
  * an IdP superadmin acting in this app. `kind` says which arrived, and the
  * scope check is wildcard-aware, because an app token carries `["*"]` unless
@@ -91,7 +96,10 @@ export type AuthenticateResult =
   | {
       ok: false
       status: 401 | 403
-      reason: "missing" | "not_found" | "revoked" | "expired" | "insufficient_scope"
+      reason:
+        | "missing"
+        | Extract<UserKeyValidation, { valid: false }>["reason"]
+        | "insufficient_scope"
       /** The scopes that were required but absent, when `insufficient_scope`. */
       missing?: string[]
     }
@@ -99,6 +107,14 @@ export type AuthenticateResult =
 const DEFAULT_TTL_MS = 60_000
 const DEFAULT_MISS_TTL_MS = 10_000
 const DEFAULT_MAX = 1000
+
+/** The request header naming the IdP user a delegating key acts for. */
+export const ON_BEHALF_OF_HEADER = "On-Behalf-Of"
+
+/** The `On-Behalf-Of` header's IdP user id, or null when absent. */
+export function readOnBehalfOf(request: { headers: Headers }): string | null {
+  return request.headers.get(ON_BEHALF_OF_HEADER)?.trim() || null
+}
 
 /**
  * Reads a presented key off a request: `Authorization: Bearer …` first, then
@@ -133,7 +149,11 @@ export function createUserKeys(options: UserKeysOptions) {
   const cache = new Map<string, CacheEntry>()
   const inFlight = new Map<string, Promise<UserKeyValidation>>()
 
-  const digest = (token: string) => sha256Base64url(`user-key:${app}:${token}`)
+  // The subject is part of the key: one delegating key answers differently for
+  // every member it acts for. `forget(token)` drops all of them.
+  const tokenDigest = (token: string) => sha256Base64url(`user-key:${app}:${token}`)
+  const entryKey = (digest: string, onBehalfOf?: string) =>
+    onBehalfOf ? `${digest}:${onBehalfOf}` : digest
 
   function remember(key: string, verdict: UserKeyValidation) {
     if (!caching) return
@@ -144,21 +164,22 @@ export function createUserKeys(options: UserKeysOptions) {
     cache.set(key, { verdict, expiresAt: now() + (verdict.valid ? ttlMs : missTtlMs) })
   }
 
-  async function fetchVerdict(token: string, signal?: AbortSignal) {
-    return api.call("user_keys.validate", { token }, { app, signal })
+  async function fetchVerdict(token: string, onBehalfOf: string | undefined, signal?: AbortSignal) {
+    return api.call("user_keys.validate", { token, onBehalfOf }, { app, signal })
   }
 
   /**
    * Validates a presented token. Served from cache when fresh; concurrent
    * callers presenting the same token share one round trip. `fresh: true`
-   * bypasses the cache for that call and reseeds it.
+   * bypasses the cache for that call and reseeds it. `onBehalfOf` (an IdP
+   * user id) asks a delegating key to act as that member of the app.
    */
   async function validate(
     token: string,
-    init: { signal?: AbortSignal; fresh?: boolean } = {},
+    init: { signal?: AbortSignal; fresh?: boolean; onBehalfOf?: string } = {},
   ): Promise<UserKeyValidation> {
     if (!token) return { valid: false, reason: "not_found" }
-    const key = await digest(token)
+    const key = entryKey(await tokenDigest(token), init.onBehalfOf)
 
     if (!init.fresh && caching) {
       const hit = cache.get(key)
@@ -168,7 +189,7 @@ export function createUserKeys(options: UserKeysOptions) {
       if (pending) return pending
     }
 
-    const request = fetchVerdict(token, init.signal)
+    const request = fetchVerdict(token, init.onBehalfOf, init.signal)
       .then((verdict) => {
         remember(key, verdict)
         return verdict
@@ -214,8 +235,8 @@ export function createUserKeys(options: UserKeysOptions) {
     },
 
     /**
-     * The whole check in one call: read the credential off the request,
-     * validate it, and confirm every required scope. Returns a result rather
+     * The whole check in one call: read the credential (and `On-Behalf-Of`,
+     * when sent) off the request, validate it, and confirm every required scope. Returns a result rather
      * than throwing, so the caller owns the response shape.
      */
     async authenticate(
@@ -225,7 +246,8 @@ export function createUserKeys(options: UserKeysOptions) {
       const token = readApiKey(request)
       if (!token) return { ok: false, status: 401, reason: "missing" }
 
-      const verdict = await validate(token, { signal: init.signal })
+      const onBehalfOf = readOnBehalfOf(request) ?? undefined
+      const verdict = await validate(token, { signal: init.signal, onBehalfOf })
       if (!verdict.valid) return { ok: false, status: 401, reason: verdict.reason }
 
       const required = init.scopes ?? []
@@ -242,7 +264,9 @@ export function createUserKeys(options: UserKeysOptions) {
         cache.clear()
         return
       }
-      cache.delete(await digest(token))
+      const digest = await tokenDigest(token)
+      for (const key of [...cache.keys()])
+        if (key === digest || key.startsWith(`${digest}:`)) cache.delete(key)
     },
   }
 }

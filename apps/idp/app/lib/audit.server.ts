@@ -21,11 +21,13 @@ import type { BaseServiceContext } from "./services"
  */
 export const IDP_AUDIT_SCOPE = "__idp__"
 
-/** Who performed an action, normalized for the `user_id` + `actor` columns. */
+/** Who performed an action, normalized for the `user_id`, `actor_id` and `actor` columns. */
 export type Actor = {
-  /** Human user id, when there is one. Null for machine callers. */
+  /** The human it was done for (the principal), when there is one. Null for machine callers. */
   userId: string | null
-  /** Descriptor: "user:<id>" | "adminkey:<id>" | "apikey:<id>". */
+  /** Who really acted when not them: the impersonating admin's principal id ("user:<id>"). */
+  actorId: string | null
+  /** Descriptor: "user:<id>" | "adminkey:<id>" | "apikey:<id>" | "user:<admin> as user:<target>". */
   label: string
 }
 
@@ -54,6 +56,7 @@ async function recordAudit(
   try {
     await withAudit(ctx.db, schema.auditLog, {
       userId: entry.actor.userId,
+      actorId: entry.actor.actorId,
       context: { application_id: entry.applicationId, actor: entry.actor.label },
     }).record({
       table: entry.table,
@@ -114,7 +117,8 @@ export async function listAuditForApp(
  *
  * The actor follows the principal: "user:<id>" (with that user as `user_id`),
  * "adminkey:<id>" / "apikey:<id>" (no user), and an impersonated session reads
- * "user:<impersonator> as user:<target>" with the impersonator as `user_id`.
+ * "user:<impersonator> as user:<target>", with the target as `user_id` and the
+ * impersonator as `actor_id` (kit's convention: who it was for, who really acted).
  */
 export function auditTrail(
   ctx: BaseServiceContext,
@@ -126,7 +130,11 @@ export function auditTrail(
       ? `${principal.actor.id} as ${principal.id}`
       : principal.id
     : "anonymous"
-  const actor: Actor = { userId: humanIdOf(principal?.actor?.id ?? principal?.id), label }
+  const actor: Actor = {
+    userId: humanIdOf(principal?.id),
+    actorId: principal?.actor?.id ?? null,
+    label,
+  }
   return {
     record: (event: {
       table: string

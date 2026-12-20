@@ -92,6 +92,17 @@ request, and an OAuth callback carries none).
 ## What an app gets
 
 - **SSO** via OIDC (`/.well-known/openid-configuration`).
+- **Back-channel logout** (OIDC Back-Channel Logout 1.0). When someone's
+  access ends, the IdP POSTs a signed logout token to each affected app's
+  `backchannelLogoutUri` (set with `applications.update`): on sign-out, a
+  superadmin's `users.sign_out_everywhere` (the "Sign out everywhere" button on
+  a user's page), the end of an impersonation, or a removal from the app.
+  Ending a session tells the apps that hold tokens from it (`sub` + `sid`,
+  Better Auth's oauth-provider hook); a removal tells that one app (`sub`, no
+  `sid`, `app/lib/session-control.server.ts`). Tokens are signed with the ID
+  token key, so the app verifies them with the same JWKS. Delivery is one
+  attempt with a short timeout, after the response (`ctx.waitUntil`), and never
+  fails the action. `@willyim/idp`'s `createAuthRoute` receives them.
 - **Identity + profile**: `id_token` claims + `userinfo`, plus a server-to-server
   profile API. A "Manage profile" link sends users to the IdP and back.
 - **An avatar for every user.** `picture` is always populated: the user's own
@@ -119,6 +130,10 @@ request, and an OAuth callback carries none).
 - **API keys** with scoped permissions — machine-readable keys the IdP issues on
   behalf of a workspace or user. Carry the same `permissions[]` model as tokens,
   so they can fully replace app-managed key systems (e.g. tracker ingestion keys).
+  A **delegating key** (`user_keys.mint` with `delegate: true`) is an agent's: sent
+  with `On-Behalf-Of: <user id>`, it validates as that member of the app, with the
+  scopes both the key and the member hold, and `actor` naming the key, so the app
+  attributes the call to the person and audits the agent as who acted.
 - A management API so agents can provision users/workspaces on your behalf:
   every capability is one [`@willyim/kit`](../../packages/kit/README.md) method,
   served to the console in process, over HTTP (`POST /apps/<app>/api/<service>.<method>`
@@ -156,7 +171,7 @@ Built: email (magic-link + OTP) and passkey sign-in · OIDC provider
 role claims · admin console (apps, users, workspaces, app detail) · management
 API + OpenAPI · client-secret rotation · custom domains · app admins/members +
 invitations · scoped management keys and end-user API keys · linked identities ·
-audit · impersonation · resource-scoped grants · names (asked once at sign-in,
+audit · impersonation · back-channel logout · resource-scoped grants · names (asked once at sign-in,
 edited in Account).
 
 In progress: per-app user metadata.

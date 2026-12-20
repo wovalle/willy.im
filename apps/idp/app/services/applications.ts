@@ -207,9 +207,9 @@ export const applications = declareService((ctx) => {
 
     update: method(
       {
-        summary: "Update the app's name, redirect URIs, open signup or protected resources",
+        summary: "Update the app's name, redirect URIs, open signup, protected resources or back-channel logout URI",
         description:
-          "Omitted fields are left alone. `resources` are the app's protected resource URIs (its MCP server…), the valid `resource` audiences of its access tokens: absolute https, no fragment (422 otherwise).",
+          "Omitted fields are left alone. `resources` are the app's protected resource URIs (its MCP server…), the valid `resource` audiences of its access tokens: absolute https, no fragment (422 otherwise). `backchannelLogoutUri` is where the IdP POSTs OIDC back-channel logout tokens when someone's access to the app ends (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment; null removes it.",
         permission: "app:update",
         hints: { idempotent: true },
         ...io("applications.update"),
@@ -237,12 +237,19 @@ export const applications = declareService((ctx) => {
             fail(409, `Already claimed by another application: ${taken.join(", ")}.`)
         }
 
+        const backchannelLogoutUri = patch.backchannelLogoutUri?.trim()
+        if (backchannelLogoutUri && !isResourceUri(backchannelLogoutUri))
+          fail(422, `"${backchannelLogoutUri}" isn't an absolute https URI without a fragment.`)
+
         const metadataChanged = patch.allowSignup !== undefined || resources !== undefined
         await ctx.db
           .update(schema.oauthClient)
           .set({
             ...(name !== undefined && { name }),
             ...(patch.redirectUris !== undefined && { redirectUris: patch.redirectUris }),
+            ...(patch.backchannelLogoutUri !== undefined && {
+              backchannelLogoutUri: backchannelLogoutUri || null,
+            }),
             ...(metadataChanged && {
               metadata: serializeAppMetadata({
                 ...metadataOf(app),

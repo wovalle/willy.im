@@ -52,10 +52,11 @@ export type AuthRouteOptions = {
 }
 
 /**
- * Serves `/auth/login`, `/auth/callback` and `/auth/logout` from a single splat
- * route. `loader` covers the GET navigations; `action` covers a POSTed logout
- * (and login), which is what you want from a form so a link prefetch can't log
- * anyone out.
+ * Serves `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/me` and
+ * `/auth/backchannel-logout` from a single splat route. `loader` covers the GET
+ * navigations; `action` covers a POSTed logout (and login), which is what you
+ * want from a form so a link prefetch can't log anyone out, and the IdP's
+ * back-channel logout POST.
  */
 export function createAuthRoute(getIdp: IdpResolver, options: AuthRouteOptions = {}) {
   const basePath = (options.basePath ?? "/auth").replace(/\/+$/, "")
@@ -98,6 +99,15 @@ export function createAuthRoute(getIdp: IdpResolver, options: AuthRouteOptions =
       // we just land the visitor back on the app; the IdP's SSO session simply
       // outlives the app's.
       return redirect(endSession ?? redirectTo, headers)
+    }
+
+    // OIDC Back-Channel Logout: the IdP, server to server, ending someone's
+    // sessions here. POST only — it carries a token, and a GET must not log anyone out.
+    if (action === "backchannel-logout") {
+      if (args.request.method !== "POST") {
+        return new Response("method not allowed", { status: 405, headers: { allow: "POST" } })
+      }
+      return idp.backchannelLogout(args.request)
     }
 
     // The session as JSON, for the code that can't reach a loader: a client-only

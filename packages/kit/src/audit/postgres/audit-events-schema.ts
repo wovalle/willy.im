@@ -32,7 +32,7 @@ function resolveColumns(options?: PgAuditEventsTableOptions): AuditContextColumn
 
   for (const entry of options?.contextColumns ?? []) {
     const column = entry.column?.trim()
-    if (column && !seen.has(column)) {
+    if (column && column !== "actor_id" && !seen.has(column)) {
       seen.add(column)
       columns.push({ ...entry, column })
     }
@@ -52,6 +52,7 @@ export type PgAuditEventsColumns = {
   subject_type: PgTextBuilder
   subject_id: PgTextBuilder
   user_id: PgTextBuilder
+  actor_id: PgTextBuilder
   data: PgJsonbBuilder
   created_at: SetNotNull<SetHasDefault<PgTimestampBuilder>>
 }
@@ -69,6 +70,7 @@ export function pgAuditEventsTable(options?: PgAuditEventsTableOptions): PgAudit
     subject_type: text("subject_type"),
     subject_id: text("subject_id"),
     user_id: text("user_id"),
+    actor_id: text("actor_id"),
     ...Object.fromEntries(contextColumns.map(({ column }) => [column, text(column)])),
     data: jsonb("data"),
     created_at: timestamp("created_at", { withTimezone: true })

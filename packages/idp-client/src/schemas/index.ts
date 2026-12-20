@@ -79,6 +79,10 @@ export const ApplicationSchema = z.object({
     .array(z.string())
     .describe("Protected resource URIs (e.g. the app's MCP server) — valid `resource` audiences for access tokens"),
   redirectUris: z.array(z.string()),
+  backchannelLogoutUri: z
+    .string()
+    .nullable()
+    .describe("Where the IdP POSTs OIDC back-channel logout tokens for this app; null for none"),
   disabled: z.boolean(),
   createdAt: z.string().describe("ISO 8601 timestamp"),
 })
@@ -139,6 +143,14 @@ export const UpdateApplicationInput = z.object({
     .array(z.string().url())
     .optional()
     .describe("Replace the app's protected resource URIs — absolute https, no fragment"),
+  backchannelLogoutUri: z
+    .string()
+    .url()
+    .nullable()
+    .optional()
+    .describe(
+      "Where the IdP POSTs OIDC back-channel logout tokens (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment. null removes it",
+    ),
 })
 
 export const ClientSecretSchema = z.object({
@@ -251,6 +263,7 @@ export const UserApiKeySchema = z.object({
   name: z.string(),
   prefix: z.string().describe("Non-secret token prefix (wak_…) for display"),
   scopes: z.array(z.string()),
+  delegate: z.boolean().describe("A delegating (agent) key: may act on behalf of the app's members"),
   status: z.enum(["active", "expired", "revoked"]),
   createdAt: z.string(),
   lastUsedAt: z.string().nullable(),
@@ -269,6 +282,12 @@ export const CreateUserApiKeyInput = z.object({
     ),
   workspaceId: z.string().optional(),
   expiresAt: z.iso.datetime().optional().describe("ISO 8601; omit for non-expiring"),
+  delegate: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Mint a delegating (agent) key: validated with `onBehalfOf`, it acts as that member of the app, with the scopes both hold",
+    ),
 })
 export const UserApiKeyCreatedSchema = z.object({
   id: z.string(),
@@ -276,7 +295,22 @@ export const UserApiKeyCreatedSchema = z.object({
   prefix: z.string(),
 })
 
-export const ValidateUserApiKeyInput = z.object({ token: z.string().min(1) })
+export const ValidateUserApiKeyInput = z.object({
+  token: z.string().min(1),
+  onBehalfOf: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "An IdP user id. Only a delegating key accepts it: the answer is that user, with the scopes the key and the user both hold, and `actor` names the key",
+    ),
+})
+/** The delegating key behind an on-behalf-of validation: who really acted. */
+export const UserApiKeyActorSchema = z.object({
+  keyId: z.string(),
+  name: z.string(),
+  ownerId: z.string().describe("The IdP user who owns the key"),
+})
 /**
  * What a key presented to an app turned out to be. A hit names its `kind`: an
  * end-user key (`wak_`), or an app token (`wat_`) — an IdP superadmin acting in
@@ -288,10 +322,16 @@ export const UserApiKeyValidationSchema = z.discriminatedUnion("valid", [
       valid: z.literal(true),
       kind: z.literal("user"),
       keyId: z.string(),
-      userId: z.string(),
+      userId: z
+        .string()
+        .describe("Who the call is for: the key's owner, or the `onBehalfOf` user"),
       workspaceId: z.string().nullable(),
       scopes: z.array(z.string()),
       name: z.string(),
+      delegate: z.boolean(),
+      actor: UserApiKeyActorSchema.optional().describe(
+        "Present on an on-behalf-of validation: the delegating key that really acted",
+      ),
     }),
     z.object({
       valid: z.literal(true),
@@ -305,7 +345,10 @@ export const UserApiKeyValidationSchema = z.discriminatedUnion("valid", [
       name: z.string().describe("The issuing admin key's name, or the issuing admin's email"),
     }),
   ]),
-  z.object({ valid: z.literal(false), reason: z.enum(["not_found", "revoked", "expired"]) }),
+  z.object({
+    valid: z.literal(false),
+    reason: z.enum(["not_found", "revoked", "expired", "not_delegating", "target_not_member"]),
+  }),
 ])
 
 // --- App tokens (an IdP admin key, exchanged for one app's short-lived token) ---
@@ -489,6 +532,10 @@ export const FindUserInput = z
   .object({ id: z.string().min(1).optional(), email: z.string().trim().email().optional() })
   .refine((v) => !!v.id !== !!v.email, "give exactly one of id or email")
 export const FoundUserSchema = z.object({ user: UserSchema.nullable() })
+export const SignedOutSchema = z.object({
+  ok: z.literal(true),
+  sessions: z.number().int().describe("How many IdP sessions were ended"),
+})
 export const ImpersonationSchema = z.object({
   setCookies: z
     .array(z.string())
@@ -577,6 +624,7 @@ export const methods = {
   "users.list": { scope: "idp", input: undefined, output: UserListSchema },
   "users.find": { scope: "idp", input: FindUserInput, output: FoundUserSchema },
   "users.impersonate": { scope: "app", input: UserIdInput, output: ImpersonationSchema },
+  "users.sign_out_everywhere": { scope: "idp", input: UserIdInput, output: SignedOutSchema },
 
   "audit.list": { scope: "app", input: ListAuditInput, output: AuditListSchema },
 } as const satisfies Record<string, MethodDef>

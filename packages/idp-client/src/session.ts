@@ -11,6 +11,7 @@
 
 import { z } from "zod"
 
+import { verifyLogoutToken } from "./backchannel-logout.js"
 import type { Actor, Claims, Workspace } from "./claims.js"
 import { grants } from "./claims.js"
 import {
@@ -28,6 +29,7 @@ import {
   randomToken,
 } from "./crypto.js"
 import { parseDuration, type Duration } from "./duration.js"
+import { createJwtVerifier } from "./jwt.js"
 import { safeNext } from "./safe-next.js"
 import type { SessionRecord, SessionStore } from "./store.js"
 
@@ -162,6 +164,14 @@ export function createIdp(options: IdpOptions) {
     : null
 
   let expiresInPromise: Promise<number> | null = null
+
+  // Logout tokens are signed with the IdP's OIDC key, found through discovery.
+  const jwt = createJwtVerifier({
+    jwksUrl: async () =>
+      (await client.discover()).jwks_uri ?? `${options.issuer.replace(/\/+$/, "")}/jwks`,
+    fetch: options.fetch,
+    now: () => now().getTime(),
+  })
 
   /**
    * The session length after the IdP's ceiling is applied. An app that declares
@@ -497,6 +507,41 @@ export function createIdp(options: IdpOptions) {
     /** Log a subject out of every browser. Instant — revocation is a row delete. */
     async destroyAllSessions(sub: string): Promise<void> {
       await store.deleteBySub(sub)
+    },
+
+    /**
+     * Answers the IdP's back-channel logout POST (OIDC Back-Channel Logout
+     * 1.0): verifies the `logout_token` in the form body and logs its subject
+     * out of every browser. The store keeps no IdP session id, so a token
+     * naming one `sid` still ends all of the subject's sessions here. 200 on
+     * success, 400 for anything that isn't a genuine logout token for this
+     * client; never cached. `createAuthRoute` serves it at
+     * `<basePath>/backchannel-logout`.
+     */
+    async backchannelLogout(request: Request): Promise<Response> {
+      const headers = { "cache-control": "no-store", "content-type": "application/json" }
+      const form = await request.formData().catch(() => null)
+      const token = form?.get("logout_token")
+      if (typeof token !== "string" || !token) {
+        return new Response(
+          JSON.stringify({ error: "invalid_request", error_description: "Missing logout_token." }),
+          { status: 400, headers },
+        )
+      }
+      const result = await verifyLogoutToken(token, {
+        issuer: options.issuer,
+        clientId: options.clientId,
+        verifier: jwt,
+        now: () => now().getTime(),
+      })
+      if (!result.ok) {
+        return new Response(JSON.stringify({ error: "invalid_request", error_description: result.error }), {
+          status: 400,
+          headers,
+        })
+      }
+      await store.deleteBySub(result.sub)
+      return new Response(null, { status: 200, headers: { "cache-control": "no-store" } })
     },
 
     /**

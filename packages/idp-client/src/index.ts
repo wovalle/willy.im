@@ -78,7 +78,9 @@ export {
 
 export {
   createUserKeys,
+  ON_BEHALF_OF_HEADER,
   readApiKey,
+  readOnBehalfOf,
   type AuthenticatedKey,
   type AuthenticateOptions,
   type AuthenticateResult,
@@ -116,6 +118,8 @@ export {
   type VerifiedAccessToken,
   type AuthResult,
 } from "./resource-server.js"
+
+export { BACKCHANNEL_LOGOUT_EVENT } from "./backchannel-logout.js"
 
 export { parseDuration, type Duration } from "./duration.js"
 export {

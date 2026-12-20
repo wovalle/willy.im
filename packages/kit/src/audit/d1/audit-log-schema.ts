@@ -21,7 +21,7 @@ function resolveColumns(options?: D1AuditLogTableOptions): AuditContextColumn[] 
 
   for (const entry of options?.contextColumns ?? []) {
     const column = entry.column?.trim()
-    if (column && !seen.has(column)) {
+    if (column && column !== "actor_id" && !seen.has(column)) {
       seen.add(column)
       columns.push({ ...entry, column })
     }
@@ -45,6 +45,7 @@ export type D1AuditLogColumns<C extends string = never> = {
   operation: NotNull<Text>
   row_id: Text
   user_id: Text
+  actor_id: Text
   old_data: Text
   new_data: Text
   created_at: HasDefault<NotNull<Text>>
@@ -75,6 +76,7 @@ export function d1AuditLogTable<const C extends string = never>(
     operation: text("operation").notNull(),
     row_id: text("row_id"),
     user_id: text("user_id"),
+    actor_id: text("actor_id"),
     ...contextDefs,
     old_data: text("old_data"),
     new_data: text("new_data"),

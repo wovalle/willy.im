@@ -42,7 +42,10 @@ export type Principal<G extends string = string> = {
   grants: readonly G[]
   /** Per tenant. The app expands roles (`auth.roles[role]`) when building them. */
   memberships: readonly { tenantId: string; grants: readonly G[] }[]
-  /** Impersonation only: who is really acting. */
+  /**
+   * Who really acts, when not `id`: an admin impersonating them, or an agent's
+   * delegating key acting for them (`"apikey:<keyId>"`). Grants stay `id`'s.
+   */
   actor?: { id: string }
 }
 

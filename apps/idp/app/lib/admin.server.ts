@@ -21,6 +21,8 @@ export type ApplicationSummary = {
   /** Protected resource URIs (e.g. the app's MCP server) — valid `resource` audiences. */
   resources: string[]
   redirectUris: string[]
+  /** Where back-channel logout tokens go; null when the app registered none. */
+  backchannelLogoutUri: string | null
   disabled: boolean
   createdAt: Date
 }
@@ -32,6 +34,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
       name: schema.oauthClient.name,
       metadata: schema.oauthClient.metadata,
       redirectUris: schema.oauthClient.redirectUris,
+      backchannelLogoutUri: schema.oauthClient.backchannelLogoutUri,
       disabled: schema.oauthClient.disabled,
       createdAt: schema.oauthClient.createdAt,
     })
@@ -49,6 +52,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
       resourceTypes: meta.resource_types,
       resources: meta.resources,
       redirectUris: coerceUriList(r.redirectUris),
+      backchannelLogoutUri: r.backchannelLogoutUri ?? null,
       disabled: !!r.disabled,
       createdAt: r.createdAt ?? new Date(0),
     }

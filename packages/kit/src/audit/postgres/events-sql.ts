@@ -60,6 +60,8 @@ export function createAuditEventsInstallSql(options: AuditEventsInstallOptions =
 CREATE TABLE IF NOT EXISTS ${qualifiedEventsTable} (
   ${tableColumns.join(",\n  ")}
 );`.trim(),
+    // A table installed before actor_id existed: recordAuditEvent writes it.
+    `ALTER TABLE ${qualifiedEventsTable} ADD COLUMN IF NOT EXISTS actor_id TEXT;`,
     ...indexStatements,
   ].join("\n\n")
 }

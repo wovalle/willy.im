@@ -6,8 +6,8 @@ import { avatarUrl } from "../lib/avatar"
 import { io } from "./io"
 
 /**
- * People: every willy.im user (IdP level, superadmin), and impersonating one
- * of an app's members from the console.
+ * People: every willy.im user (IdP level, superadmin), signing one out
+ * everywhere, and impersonating one of an app's members from the console.
  */
 
 const userColumns = {
@@ -59,6 +59,28 @@ export const users = declareService((ctx) => {
           .where(id ? eq(schema.user.id, id) : eq(schema.user.email, email!.toLowerCase()))
           .limit(1)
         return { user: row ? toUser(row) : null }
+      },
+    ),
+
+    sign_out_everywhere: method(
+      {
+        summary: "Sign a user out everywhere: end every IdP session and tell their apps",
+        description:
+          "Deletes all of the user's IdP sessions. Each app holding tokens from one of them, and registered for back-channel logout, gets a logout token for it, so it drops the user's sessions too. Apps without a `backchannelLogoutUri` notice at their next token refresh.",
+        permission: "*",
+        hints: { destructive: true, idempotent: true },
+        ...io("users.sign_out_everywhere"),
+      },
+      async ({ userId }) => {
+        const [row] = await ctx.db
+          .select({ id: schema.user.id })
+          .from(schema.user)
+          .where(eq(schema.user.id, userId))
+          .limit(1)
+        if (!row) fail(404, `No user ${userId}.`)
+        const { sessions } = await ctx.betterAuth.api.endUserSessions({ body: { userId } })
+        await ctx.audit.record({ table: "session", operation: "revoke", rowId: userId, after: { sessions } })
+        return { ok: true as const, sessions }
       },
     ),
 

@@ -1,5 +1,5 @@
 import { Form, Link, useActionData, useNavigation, useSubmit } from "react-router"
-import { Link2, Loader2, Plus, Trash2 } from "lucide-react"
+import { Link2, Loader2, LogOut, Plus, Trash2 } from "lucide-react"
 
 import type { Route } from "./+types/user-detail"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
@@ -70,6 +70,11 @@ export async function action({ request, context: router, params }: Route.ActionA
     return { ok: res.created ? "linked" : "already-yours" }
   }
 
+  if (intent === "sign_out_everywhere") {
+    await ctx.services.users.sign_out_everywhere({ userId })
+    return { ok: "signed-out" }
+  }
+
   if (intent === "unlink") {
     await ctx.services.identities.unlink({ userId, id: String(form.get("id") ?? "") })
     return { ok: "unlinked" }
@@ -104,6 +109,13 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
           </span>
           <h1 className="text-xl font-semibold tracking-tight">{user.name || user.email}</h1>
         </nav>
+        <Form method="post" className="ml-auto">
+          <input type="hidden" name="intent" value="sign_out_everywhere" />
+          <Button type="submit" variant="outline" size="sm" disabled={busy}>
+            <LogOut className="size-3.5" />
+            Sign out everywhere
+          </Button>
+        </Form>
       </div>
 
       <Card>

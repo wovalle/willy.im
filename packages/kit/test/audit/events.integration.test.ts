@@ -181,7 +181,11 @@ async function seed() {
     actor: string,
     workspace: string,
     write: (tx: Parameters<Parameters<typeof withAuditedTransaction>[2]>[0]) => Promise<void>,
-  ) => withAuditedTransaction(db, actor, write, { context: { workspace_id: workspace } })
+    actorId?: string,
+  ) =>
+    withAuditedTransaction(db, actor, write, {
+      context: { workspace_id: workspace, ...(actorId && { actor_id: actorId }) },
+    })
   const opts = { contextColumns }
 
   await record("user_1", "ws_1", (tx) =>
@@ -193,7 +197,7 @@ async function seed() {
   await record("user_2", "ws_2", (tx) =>
     recordAuditEvent(tx, events, "api1key.create", { subject: { type: "api_key", id: "k2" }, data: { keyId: "k2" } }, opts))
   await record("user_1", "ws_2", (tx) =>
-    recordAuditEvent(tx, events, "member.invite", { subject: { type: "workspace", id: "ws_2" }, data: { email: "b@example.com", role: "admin" } }, opts))
+    recordAuditEvent(tx, events, "member.invite", { subject: { type: "workspace", id: "ws_2" }, data: { email: "b@example.com", role: "admin" } }, opts), "apikey:butler")
 
   return { client, db }
 }
@@ -210,6 +214,7 @@ test("listAuditEvents returns rows newest first with the public shape", async ()
     subjectType: "workspace",
     subjectId: "ws_2",
     userId: "user_1",
+    actorId: "apikey:butler",
     data: { email: "b@example.com", role: "admin" },
     createdAt: rows[0]?.createdAt,
     context: { workspace_id: "ws_2" },
@@ -238,6 +243,7 @@ test("listAuditEvents filters by subject, actor and context", async () => {
   assert.deepEqual(ids(await listAuditEvents(db, auditEvents, { subject: { type: "api_key" } })), [4, 3, 2])
   assert.deepEqual(ids(await listAuditEvents(db, auditEvents, { subject: { type: "api_key", id: "k1" } })), [3, 2])
   assert.deepEqual(ids(await listAuditEvents(db, auditEvents, { userId: "user_2" })), [4, 3])
+  assert.deepEqual(ids(await listAuditEvents(db, auditEvents, { actorId: "apikey:butler" })), [5])
   assert.deepEqual(ids(await listAuditEvents(db, auditEvents, { context: { workspace_id: "ws_2" } })), [5, 4, 3])
   assert.deepEqual(
     ids(await listAuditEvents(db, auditEvents, { userId: "user_1", context: { workspace_id: "ws_2" } })),

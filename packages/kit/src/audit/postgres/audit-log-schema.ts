@@ -27,7 +27,7 @@ function resolveColumns(options?: PgAuditLogTableOptions): string[] {
 
   for (const entry of options?.contextColumns ?? []) {
     const column = entry.column?.trim()
-    if (column && !seen.has(column)) {
+    if (column && column !== "actor_id" && !seen.has(column)) {
       seen.add(column)
       columns.push(column)
     }
@@ -49,6 +49,7 @@ export type PgAuditLogColumns = {
   operation: SetNotNull<PgTextBuilder>
   row_id: PgTextBuilder
   user_id: PgTextBuilder
+  actor_id: PgTextBuilder
   old_data: PgJsonbBuilder
   new_data: PgJsonbBuilder
   created_at: SetNotNull<SetHasDefault<PgTimestampBuilder>>
@@ -64,6 +65,7 @@ export function pgAuditLogTable(options?: PgAuditLogTableOptions): PgAuditLogTab
     operation: text("operation").notNull(),
     row_id: text("row_id"),
     user_id: text("user_id"),
+    actor_id: text("actor_id"),
     ...Object.fromEntries(contextColumns.map((c) => [c, text(c)])),
     old_data: jsonb("old_data"),
     new_data: jsonb("new_data"),

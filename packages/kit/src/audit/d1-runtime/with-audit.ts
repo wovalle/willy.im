@@ -10,8 +10,16 @@ import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
 type JsonValue = Record<string, unknown>
 
 export type AuditContext = {
-  /** Who acted. Null when no user did (a machine caller you name in a context column). */
+  /**
+   * Who it was done for: the principal (`principal.id`). Null when no user is
+   * involved (a machine caller you name in a context column).
+   */
   userId: string | null
+  /**
+   * Who really acted, when not `userId`: an agent's key acting for them, an
+   * admin impersonating them (`principal.actor?.id`). Null or omitted otherwise.
+   */
+  actorId?: string | null
   /** Map of extra audit context column name → value (matching contextColumns). */
   context?: Record<string, string>
 }
@@ -21,6 +29,7 @@ export type AuditLogInsertShape = {
   operation: string
   row_id: string | null
   user_id: string | null
+  actor_id: string | null
   old_data: string | null
   new_data: string | null
   [key: string]: unknown
@@ -115,14 +124,14 @@ export type AuditedDb<TDb extends DrizzleSQLiteDb> = {
  *
  * @param db - A Drizzle SQLite database instance (D1, better-sqlite3, libsql)
  * @param auditTable - The Drizzle table definition for audit_logs
- * @param context - The audit context (userId, optional context columns)
+ * @param context - The audit context (userId, actorId, optional context columns)
  *
  * @example
  * import { withAudit } from "@willyim/kit/audit/d1-runtime"
  * import { d1AuditLogTable } from "@willyim/kit/audit/d1"
  *
  * const auditLogs = d1AuditLogTable()
- * const audited = withAudit(db, auditLogs, { userId: session.userId })
+ * const audited = withAudit(db, auditLogs, { userId: principal.id, actorId: principal.actor?.id })
  *
  * // Audited insert
  * await audited.insert(users, { id: "u1", name: "Ada" })
@@ -149,6 +158,7 @@ export function withAudit<TDb extends DrizzleSQLiteDb>(
       "operation",
       "row_id",
       "user_id",
+      "actor_id",
       "old_data",
       "new_data",
       "created_at",
@@ -178,6 +188,7 @@ export function withAudit<TDb extends DrizzleSQLiteDb>(
       operation,
       row_id: rowId,
       user_id: context.userId,
+      actor_id: context.actorId ?? null,
       old_data: oldData ? JSON.stringify(oldData) : null,
       new_data: newData ? JSON.stringify(newData) : null,
       ...extra,

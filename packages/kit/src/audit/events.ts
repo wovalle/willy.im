@@ -37,6 +37,8 @@ export type AuditEventRow = {
   subjectType: string | null
   subjectId: string | null
   userId: string | null
+  /** Who really acted, when not `userId` (an agent's key, an impersonator). */
+  actorId: string | null
   data: unknown
   createdAt: Date
   /** Context column → value. */
@@ -48,6 +50,7 @@ export type AuditEventFilter = {
   name?: string | string[]
   subject?: { type: string; id?: string }
   userId?: string
+  actorId?: string
   /** Context column → value. */
   context?: Record<string, string>
   /** created_at > after */

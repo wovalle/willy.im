@@ -172,6 +172,9 @@ export const userApiKey = sqliteTable(
     keyHash: text("key_hash").notNull(),
     // Granted scopes, a subset of the app's product permission catalog.
     scopes: text("scopes", { mode: "json" }).$type<string[]>().default([]),
+    // A delegating (agent) key: validated with `onBehalfOf`, it acts as that
+    // member of the app, with the scopes both hold (user_keys.validate).
+    delegate: integer("delegate", { mode: "boolean" }).default(false).notNull(),
     lastUsedAt: integer("last_used_at", { mode: "timestamp" }),
     // Null = never expires.
     expiresAt: integer("expires_at", { mode: "timestamp" }),
@@ -286,7 +289,8 @@ export type LinkedIdentity = typeof linkedIdentity.$inferSelect
  * impersonation): kit's audit table, with two context columns. application_id
  * scopes a row to one app (an app reads only its own trail); actor names the
  * principal ("user:<id>", "adminkey:<id>", "apikey:<id>"), since machine
- * callers have no user_id. Written through `ctx.audit` (`auditTrail`, lib/audit.server.ts).
+ * callers have no user_id. user_id is who it was done for; kit's built-in actor_id is
+ * the impersonating admin, when there is one. Written through `ctx.audit` (`auditTrail`, lib/audit.server.ts).
  */
 export const auditLog = d1AuditLogTable({
   contextColumns: [{ column: "application_id" }, { column: "actor", index: false }],

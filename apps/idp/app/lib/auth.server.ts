@@ -19,6 +19,7 @@ import { linkVerifiedIdentity } from "./identities.server"
 import { claimInvitationsForUser } from "./members.server"
 import { nameStep } from "./name-step"
 import type { BaseServiceContext } from "./services"
+import { sessionControl } from "./session-control.server"
 import {
   SIGNUP_NOT_ALLOWED_MESSAGE,
   clientIdFromSignInRequest,
@@ -53,7 +54,18 @@ function renderOtpEmail(baseUrl: string, email: string, otp: string) {
  * store are shared, so an account works on every domain; sessions and passkeys
  * are per-domain by design (no cross-domain SSO).
  */
-export function createAuthService(context: BaseServiceContext, requestUrl?: string) {
+export function createAuthService(
+  context: BaseServiceContext,
+  requestUrl?: string,
+  options: {
+    /**
+     * Where work that may outlive the response goes: back-channel logout
+     * deliveries. The worker passes `ctx.waitUntil`; without it the work is
+     * awaited inline (tests).
+     */
+    waitUntil?: (promise: Promise<unknown>) => void
+  } = {},
+) {
   const env = context.getAppEnv()
   const isProd = env.APP_ENV === "production"
   const canonical = new URL(env.BETTER_AUTH_URL)
@@ -126,6 +138,9 @@ export function createAuthService(context: BaseServiceContext, requestUrl?: stri
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"],
       },
+      // Back-channel logout deliveries (session-control.server.ts) run after
+      // the response instead of holding up a sign-out or an admin's action.
+      ...(options.waitUntil && { backgroundTasks: { handler: options.waitUntil } }),
     },
     // Off: it kept its counters in D1, a read and a write on every auth request.
     // The sign-in routes are limited in the worker instead, on rate limiting
@@ -400,6 +415,9 @@ export function createAuthService(context: BaseServiceContext, requestUrl?: stri
       // synced above) may impersonate; impersonation sessions last 1h. App-scoped
       // impersonation by app-admins is enforced in our own route, not here.
       admin({ impersonationSessionDuration: 60 * 60 }),
+      // Ending a user's sessions from a kit method, and back-channel logout
+      // for an app someone was removed from. See session-control.server.ts.
+      sessionControl(context.logger),
     ],
   })
 }

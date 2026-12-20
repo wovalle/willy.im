@@ -69,6 +69,7 @@ export function withAuditEvents<T extends AuditEventSchemas>(
           subject_type: event.subjectType,
           subject_id: event.subjectId,
           user_id: context.userId,
+          actor_id: context.actorId ?? null,
           data: event.data == null ? null : JSON.stringify(event.data),
           ...extra,
         })

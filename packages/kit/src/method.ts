@@ -197,16 +197,16 @@ async function run(b: Binding, raw: unknown, edge?: Edge) {
   if (!available(contract, ctx)) throw unknownMethod(`${service}.${name}`)
   const started = performance.now()
   let value = raw
-  const done = (ok: boolean, error?: unknown) =>
+  const done = (outcome: { ok: true; output: unknown } | { ok: false; error: unknown }) =>
     report(onCall, {
       service,
       method: name,
       ctx,
       input: value,
+      hints: contract.hints ?? {},
       internal,
       surface: edge ?? (internal ? "internal" : "direct"),
-      ok,
-      ...(!ok && { error }),
+      ...outcome,
       ms: performance.now() - started,
     })
   try {
@@ -229,10 +229,10 @@ async function run(b: Binding, raw: unknown, edge?: Edge) {
     }
     const result = await (input ? m.fn(value) : m.fn())
     const out = edge && contract.output ? checkOutput(b, toSchema(contract.output), result) : result
-    await done(true)
+    await done({ ok: true, output: out })
     return out
   } catch (error) {
-    await done(false, error)
+    await done({ ok: false, error })
     throw error
   }
 }
