@@ -92,7 +92,7 @@ export type CollectionDef<
   I extends FieldOf<R>,
   M extends SchemaLike | undefined,
   L,
-> = Omit<Contract, "input" | "output" | "ui"> & {
+> = Omit<Contract, "input" | "output"> & {
   /** Every field a row can have: what `load` returns. */
   row: R
   /** The field that breaks sort ties and identifies a row in the cursor. Default `"id"`. */
@@ -244,7 +244,7 @@ const pick = (row: AnyRow, fields: string[]) => {
 }
 
 /** A definition as the runtime reads it: the public signature's types, erased. */
-type Def = Omit<Contract, "input" | "output" | "ui"> & {
+type Def = Omit<Contract, "input" | "output"> & {
   row: z.ZodObject
   id?: string
   fields: {
@@ -360,6 +360,7 @@ export function collection(def: Def): unknown {
     hints: def.hints ?? { readOnly: true },
     ...(def.when && { when: def.when }),
     ...(def.name && { name: def.name }),
+    ...(def.ui && { ui: def.ui }),
   }
 
   type Args = z.output<typeof input> & { cursor?: string; page?: number }

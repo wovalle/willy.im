@@ -2,7 +2,15 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { beforeEach, describe, expect, test } from "vitest"
 import { z } from "zod"
-import { createApp, declareService, method, registry, tools, type Grant } from "../src/index.js"
+import {
+  collection,
+  createApp,
+  declareService,
+  method,
+  registry,
+  tools,
+  type Grant,
+} from "../src/index.js"
 import { toMcpServer, type McpOptions } from "../src/mcp.js"
 import { app, auth, context, ctxFor, member, reset } from "./fixture.js"
 
@@ -187,6 +195,40 @@ describe("MCP Apps", () => {
     const r = await (await connectBoard(["notes:*"])).callTool({ name: "cards_show", arguments: {} })
     expect(r.structuredContent).toEqual({ id: "1" })
     expect(r.content).toEqual([{ type: "text", text: '{"id":"1"}' }])
+  })
+
+  test("a collection with a view carries _meta.ui and returns its page as structuredContent", async () => {
+    const listed = createApp({
+      name: "board",
+      auth,
+      context,
+      services: {
+        cards: declareService(() => ({
+          list: collection({
+            summary: "List cards.",
+            permission: "notes:read",
+            row: z.object({ id: z.string(), title: z.string() }),
+            fields: { default: ["title"] },
+            sorts: { id: { dir: "desc", key: (r) => Number(r.id) } },
+            defaultSort: "id",
+            limit: { default: 10, max: 10 },
+            ui: { view: "cards" },
+            load: async () => ({ rows: [{ id: "1", title: "First" }] }),
+          }),
+        })),
+      },
+      views: { cards: { html: "<p>cards</p>" } },
+    })
+    const server = toMcpServer(listed, await listed.context(member("w1", ["notes:read"]), "w1"))
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: "test", version: "1" })
+    await Promise.all([server.connect(a), client.connect(b)])
+    const { tools: listedTools } = await client.listTools()
+    expect(listedTools.find((t) => t.name === "cards_list")!._meta).toEqual({
+      ui: { resourceUri: "ui://board/cards" },
+    })
+    const r = await client.callTool({ name: "cards_list", arguments: {} })
+    expect(r.structuredContent).toMatchObject({ rows: [{ title: "First" }] })
   })
 
   test("tools() passes the view through for runtimes that render natively", async () => {
