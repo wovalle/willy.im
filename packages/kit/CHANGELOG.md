@@ -1,5 +1,12 @@
 # @willyim/kit
 
+## 0.21.0
+
+### Minor Changes
+
+- d02efc0: `collection()` takes `ui`, like `method()`: a collection can render its page in one of the app's `views`, so its MCP tool carries `_meta.ui` and returns the page as `structuredContent`.
+- 5d63276: `/llms.txt` can be read in two steps: `?list` gives one line per method the caller may call (name, read-only mark, first sentence of its summary), and `?details=<method>,<service>` gives the full entry of only the methods and services named. A name the caller can't see answers like a missing one. The full file no longer prints a description that repeats the summary.
+
 ## 0.20.0
 
 ### Minor Changes
