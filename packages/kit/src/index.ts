@@ -14,7 +14,14 @@ export {
   type SortKey,
 } from "./collection.js"
 export { createApp, declareService, type App, type DiscoveryOptions, type KitApp } from "./app.js"
-export { jsonSchema, llmsTxt, openapi, type JsonSchema } from "./discovery.js"
+export {
+  jsonSchema,
+  llmsTxt,
+  llmsTxtDetails,
+  llmsTxtList,
+  openapi,
+  type JsonSchema,
+} from "./discovery.js"
 export { fail, safe } from "./errors.js"
 export { kitImage, type KitImage } from "./image.js"
 export { lazyService, loadServices } from "./lazy.js"

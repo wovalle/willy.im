@@ -470,7 +470,7 @@ reads that need the whole set to check a rule.
 | Surface | How                                                                | Notes                                                                                                                                                                                                                                                                                                     |
 | ------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | UI      | `ctx.services.notes.get(...)`                                      | In process, fully typed; the output comes back as the method returned it.                                                                                                                                                                                                                                 |
-| HTTP    | `app.handle(request, ctx, { basePath? })`                          | `POST /api/<service>.<method>`, `GET /openapi.json`, `GET /llms.txt`. JSON in and out, 204 for no output. `basePath` (`/apps/acme`) serves all three under a prefix, so the tenant can live in the path; the documents name it.                                                                          |
+| HTTP    | `app.handle(request, ctx, { basePath? })`                          | `POST /api/<service>.<method>`, `GET /openapi.json`, `GET /llms.txt` (also `?list` and `?details=`). JSON in and out, 204 for no output. `basePath` (`/apps/acme`) serves all three under a prefix, so the tenant can live in the path; the documents name it.                                                                          |
 | Agents  | `tools(app, ctx)`                                                  | `{ name, title, description, inputSchema, inputZod, outputSchema, outputZod, hints, call }`. `inputZod` is always a `z.object` (a non-object input is wrapped as `{ input }`). `call` never throws: `{ ok: true, data, images }` or `{ ok: false, message, fields? }`. Write a small adapter per runtime. |
 | MCP     | `toMcpServer(app, ctx, { instructions? })` from `@willyim/kit/mcp` | A `Server` from `@modelcontextprotocol/sdk` (optional peer). Bring your own transport, or serve it with `mcpHandler` (below). To mix kit tools with your own, use `toMcpTool(t)` and `toCallToolResult(t, result)`.                                                                                                                      |
 | Chat    | `assistantHandler(app, { caller, model })` from `@willyim/kit/assistant` | A chat assistant over the caller's tools on the AI SDK (optional peer `ai`): writes pause for the person's approval. See [Assistant](#assistant). |
@@ -480,6 +480,18 @@ reads that need the whole set to check a rule.
 exist in the context (`when`) and that the caller may call. For a caller with
 `kind: "anonymous"`, discovery follows `discovery.anonymous`: `"all"` (the default) lists every
 method as documentation, `"none"` lists none.
+
+**Reading `/llms.txt` in two steps.** The full `/llms.txt` documents every method's input
+fields, which gets long in a big app. An agent can pick first and read only what it needs:
+
+- `GET /llms.txt?list`: every method the caller may call, one line each (its name, `(read-only)`
+  when its hints say so, and the first sentence of its summary), under its service, with no
+  input fields. It opens by telling the agent how to ask for details.
+- `GET /llms.txt?details=notes.get,tags`: the full entry of each method named, and of every
+  method of each service named, after the usual header. A name the caller can't see answers
+  exactly like one that doesn't exist (`Not found: ...`), so the answer leaks nothing.
+
+Both follow the same filtering, `basePath` and closed-discovery rules as the full file.
 
 **Discovery when closed.** With `anonymous: "none"`, a caller with no credentials learns why
 it sees nothing and how to fix it, never a method name: `/llms.txt` and `/openapi.json`

@@ -766,6 +766,68 @@ describe("discovery", () => {
     const llms = await (await app.handle(new Request("https://x.test/llms.txt"), ctx))!.text()
     expect(llms).toContain("Reply in the current thread.\n\nPosts the text as a reply.")
   })
+
+  const llms = async (query: string, ctx: Awaited<ReturnType<typeof ctxFor>>, base = "https://x.test") =>
+    (await app.handle(new Request(`${base}/llms.txt${query}`), ctx))!.text()
+
+  test("llms.txt?list: one line per method the caller may call, and how to ask for details", async () => {
+    const reader = await ctxFor(["notes:read"])
+    const list = await llms("?list", reader)
+    expect(list).toContain("The 5 methods you may call, one line each. Pick the ones you need")
+    expect(list).toContain("`GET https://x.test/llms.txt?details=<service>.<method>,<service>`")
+    expect(list).toContain("- `notes.get`: Get a note by id.")
+    expect(list).toContain("- `notes.snapshot` (read-only): Render a note as an image.")
+    expect(list).not.toContain("notes.create")
+    expect(list).not.toContain("Input:")
+    expect(list).not.toContain("Permission:")
+    expect(list.length).toBeLessThan((await llms("", reader)).length)
+  })
+
+  test("llms.txt?list keeps a long summary to its first sentence", async () => {
+    const ctx = await ctxFor(["notes:write"], "t1")
+    expect(await llms("?list", ctx)).toContain("- `notes.reply`: Reply in the current thread.\n")
+  })
+
+  test("llms.txt?details: the methods and services named, in full", async () => {
+    const ctx = await ctxFor(["notes:*", "tags:read"], "t1")
+    const one = await llms("?details=notes.reply", ctx)
+    expect(one).toContain("POST https://x.test/api/<service>.<method>")
+    expect(one).toContain("### notes.reply")
+    expect(one).toContain("Posts the text as a reply.")
+    expect(one).toContain("Permission: `notes:write`.")
+    expect(one).not.toContain("### notes.get")
+    const service = await llms("?details=tags,%20notes.get,tags", ctx)
+    expect(service).toContain("## tags")
+    expect(service).toContain("### tags.titles")
+    expect(service).toContain("### tags.forNote")
+    expect(service).toContain("### notes.get")
+    expect(service.match(/### tags\.titles/g)).toHaveLength(1)
+  })
+
+  test("llms.txt?details answers a hidden method exactly like a missing one", async () => {
+    const reader = await ctxFor(["notes:read"])
+    const hidden = await llms("?details=notes.create,notes.reply", reader)
+    const missing = await llms("?details=notes.nope,notes.gone", reader)
+    expect(hidden).toContain("Not found: `notes.create`, `notes.reply`. Only methods you may call are documented; `https://x.test/llms.txt?list` lists them.")
+    expect(hidden.replace(/notes\.create`, `notes\.reply/, "")).toBe(missing.replace(/notes\.nope`, `notes\.gone/, ""))
+    expect(hidden).not.toContain("###")
+    expect(await llms("?details=", reader)).toContain("`?details=` takes method or service names")
+  })
+
+  test("the list and details name the base path", async () => {
+    const ctx = await ctxFor(["notes:read"])
+    const opts = { basePath: "/apps/w1" }
+    const list = await (await app.handle(new Request("https://x.test/apps/w1/llms.txt?list"), ctx, opts))!.text()
+    expect(list).toContain("https://x.test/apps/w1/llms.txt?details=")
+    const missing = await (await app.handle(new Request("https://x.test/apps/w1/llms.txt?details=x.y"), ctx, opts))!.text()
+    expect(missing).toContain("https://x.test/apps/w1/llms.txt?list")
+  })
+
+  test("an anonymous caller's list and details cover every method, as documentation", async () => {
+    const ctx = await app.context(anonymous, null)
+    expect(await llms("?list", ctx)).toContain("The 9 methods you may call")
+    expect(await llms("?details=notes.create", ctx)).toContain("### notes.create")
+  })
 })
 
 describe("discovery.anonymous none", () => {
@@ -793,6 +855,17 @@ describe("discovery.anonymous none", () => {
     expect(text).toContain("https://x.test/.well-known/oauth-protected-resource")
     expect(text.split("\n").length).toBeLessThan(15)
     for (const name of methodNames) expect(text).not.toContain(name)
+  })
+
+  test("the list and details modes are locked the same way", async () => {
+    for (const query of ["?list", "?details=notes.get,notes", "?details=notes.nope"]) {
+      const res = await closed.handle(new Request(`https://x.test/llms.txt${query}`), await anon())
+      const text = await res!.text()
+      expect(res!.status).toBe(200)
+      expect(text).toContain("Methods are listed only for authenticated callers")
+      expect(text).not.toContain("Not found")
+      for (const name of methodNames) expect(text).not.toContain(name)
+    }
   })
 
   test("openapi.json has the security schemes and no paths", async () => {

@@ -1,5 +1,5 @@
 import type { KitApp } from "./app.js"
-import { llmsTxt, openapi, visibleTo } from "./discovery.js"
+import { llmsTxt, llmsTxtDetails, llmsTxtList, openapi, visibleTo } from "./discovery.js"
 import { loadServices } from "./lazy.js"
 import { locked, lockedLlmsTxt, lockedOpenapi, unauthenticated } from "./locked.js"
 import { available, invoke, permitted, unknownMethod } from "./method.js"
@@ -33,6 +33,8 @@ const error = (status: number, message: string, headers?: HeadersInit) =>
  *                                  200 JSON out parsed by the contract's output, or 204
  *   GET  /openapi.json             OpenAPI 3.1, the methods this caller may call
  *   GET  /llms.txt                 the same, as markdown for a model to read
+ *   GET  /llms.txt?list            one line per method, to pick from
+ *   GET  /llms.txt?details=a.b,c   only the methods (and services) named, in full
  *
  * Returns null for any other path, so the UI's router takes it. A thrown
  * `Response` (400, 403, 404, 409 from a method) is returned as is; any other
@@ -65,11 +67,15 @@ export async function handle(
             headers: { "content-type": "text/markdown; charset=utf-8" },
           })
     const methods = visibleTo(app, registry(app), ctx)
-    return pathname === "/openapi.json"
-      ? Response.json(openapi(app, methods, base))
-      : new Response(llmsTxt(app, methods, base), {
-          headers: { "content-type": "text/markdown; charset=utf-8" },
-        })
+    if (pathname === "/openapi.json") return Response.json(openapi(app, methods, base))
+    const details = url.searchParams.get("details")
+    const text =
+      details !== null
+        ? llmsTxtDetails(app, methods, base, detailNames(details))
+        : url.searchParams.has("list")
+          ? llmsTxtList(app, methods, base)
+          : llmsTxt(app, methods, base)
+    return new Response(text, { headers: { "content-type": "text/markdown; charset=utf-8" } })
   }
 
   if (!pathname.startsWith("/api/")) return null
@@ -108,4 +114,13 @@ async function readJson(request: Request): Promise<unknown> {
   } catch {
     throw error(400, "the body is not valid JSON")
   }
+}
+
+/** `?details=` names: comma-separated, trimmed, each once, at most 100. */
+function detailNames(value: string): string[] {
+  const names = value
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean)
+  return [...new Set(names)].slice(0, 100)
 }

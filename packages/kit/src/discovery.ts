@@ -207,8 +207,8 @@ export function openapi(app: KitApp, methods: RegistryEntry[], origin: string) {
   }
 }
 
-/** The same methods as markdown, for a model reading plain text. */
-export function llmsTxt(app: KitApp, methods: RegistryEntry[], origin: string): string {
+/** What `/llms.txt` opens with: the app, and how every call is made. */
+function llmsHeader(app: KitApp, origin: string): string[] {
   const lines = [`# ${app.config.name ?? "API"}`, ""]
   if (app.config.description) lines.push(`> ${app.config.description}`, "")
   lines.push(
@@ -217,19 +217,106 @@ export function llmsTxt(app: KitApp, methods: RegistryEntry[], origin: string): 
     `OpenAPI 3.1: ${origin}/openapi.json`,
     "",
   )
+  return lines
+}
+
+/** One method in full: summary, description (unless it repeats the summary), permission and input fields. */
+function methodLines(m: RegistryEntry): string[] {
+  const { summary, description, input } = m.contract
+  const permission = describeAccess(m.contract.permission)
+  const lines = [`### ${m.name}`, "", summary, ""]
+  if (description && description.trim() !== summary.trim()) lines.push(description, "")
+  lines.push(`Permission: \`${permission}\`.`)
+  const inputFields = input ? fields(jsonSchema(input, "input")) : []
+  lines.push(...(inputFields.length ? ["Input:", ...inputFields] : ["No input."]), "")
+  return lines
+}
+
+/** The same methods as markdown, for a model reading plain text. */
+export function llmsTxt(app: KitApp, methods: RegistryEntry[], origin: string): string {
+  const lines = llmsHeader(app, origin)
   for (const service of services(app, methods)) {
     lines.push(`## ${service.name}`, "")
     if (service.description) lines.push(service.description, "")
+    for (const m of service.methods) lines.push(...methodLines(m))
+  }
+  return lines.join("\n")
+}
+
+/** A list line's text: the first sentence, cut at a word past `max`. */
+export function firstSentence(text: string, max = 160): string {
+  const one = text.replace(/\s+/g, " ").trim()
+  const sentence = one.match(/^.+?[.!?](?=\s+[A-Z(`"]|$)/)?.[0] ?? one
+  if (sentence.length <= max) return sentence
+  return `${sentence.slice(0, max).replace(/\s+\S*$/, "")}…`
+}
+
+/**
+ * `/llms.txt?list`: every method the caller may call, one line each (name,
+ * read-only mark, first sentence of its summary), no input fields. A model
+ * picks from it and then asks `?details=` for the few it needs, instead of
+ * reading the whole reference.
+ */
+export function llmsTxtList(app: KitApp, methods: RegistryEntry[], origin: string): string {
+  const lines = [`# ${app.config.name ?? "API"}`, ""]
+  if (app.config.description) lines.push(`> ${firstSentence(app.config.description, 300)}`, "")
+  lines.push(
+    `The ${methods.length} methods you may call, one line each. Pick the ones you need, then read their details by name before calling them: \`GET ${origin}/llms.txt?details=<service>.<method>,<service>\` (a service name brings all its methods). Read-only methods change nothing. Every method in full: \`${origin}/llms.txt\`.`,
+    "",
+  )
+  for (const service of services(app, methods)) {
+    lines.push(
+      `## ${service.name}${service.description ? `: ${firstSentence(service.description)}` : ""}`,
+      "",
+    )
     for (const m of service.methods) {
-      const { summary, description, input } = m.contract
-      const permission = describeAccess(m.contract.permission)
-      lines.push(`### ${m.name}`, "", summary, "")
-      if (description) lines.push(description, "")
-      lines.push(`Permission: \`${permission}\`.`)
-      const inputFields = input ? fields(jsonSchema(input, "input")) : []
-      lines.push(...(inputFields.length ? ["Input:", ...inputFields] : ["No input."]), "")
+      const readOnly = m.contract.hints?.readOnly ? " (read-only)" : ""
+      lines.push(`- \`${m.name}\`${readOnly}: ${firstSentence(m.contract.summary)}`)
+    }
+    lines.push("")
+  }
+  return lines.join("\n")
+}
+
+/**
+ * `/llms.txt?details=a.b,c`: the methods named, and every method of the
+ * services named, in full, after the header. A name the caller can't see reads
+ * exactly like one that doesn't exist, so nothing leaks.
+ */
+export function llmsTxtDetails(
+  app: KitApp,
+  methods: RegistryEntry[],
+  origin: string,
+  names: string[],
+): string {
+  const lines = llmsHeader(app, origin)
+  const byService = new Map(services(app, methods).map((s) => [s.name, s]))
+  const shown = new Set<string>()
+  const missing: string[] = []
+  for (const name of names) {
+    const service = byService.get(name)
+    const method = methods.find((m) => m.name === name)
+    if (!service && !method) {
+      missing.push(name)
+      continue
+    }
+    if (service) {
+      lines.push(`## ${service.name}`, "")
+      if (service.description) lines.push(service.description, "")
+    }
+    for (const m of service ? service.methods : [method!]) {
+      if (shown.has(m.name)) continue
+      shown.add(m.name)
+      lines.push(...methodLines(m))
     }
   }
+  if (names.length === 0)
+    lines.push("No method named: `?details=` takes method or service names, comma-separated.", "")
+  if (missing.length > 0)
+    lines.push(
+      `Not found: ${missing.map((n) => `\`${n}\``).join(", ")}. Only methods you may call are documented; \`${origin}/llms.txt?list\` lists them.`,
+      "",
+    )
   return lines.join("\n")
 }
 
