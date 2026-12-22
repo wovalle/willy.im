@@ -58,6 +58,7 @@ jobs:
         run: npm ci
 
       - name: Version PR or publish
+        id: changesets
         uses: changesets/action@v2
         with:
           github-token: ${{ steps.app-token.outputs.token }}
@@ -65,3 +66,42 @@ jobs:
           publish-script: npm run release
           create-github-releases: true
           push-git-tags: true
+
+      # The apps that use these packages update themselves: wovalle/acme's
+      # renovate.yml opens the PR in each one, and it merges when its checks pass.
+      # npm can take a moment to serve a version it just accepted, and Renovate
+      # reads npm as soon as it starts, so wait for every version first.
+      - name: Wait for npm to serve the new versions
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
+        run: |
+          for spec in $(jq -r '.[] | "\(.name)@\(.version)"' <<< "$PUBLISHED"); do
+            for try in $(seq 30); do
+              # A version npm doesn't serve yet prints nothing.
+              if [ -n "$(npm view "$spec" version --prefer-online 2>/dev/null)" ]; then
+                echo "$spec is on npm"
+                break
+              fi
+              if [ "$try" = 30 ]; then
+                echo "::error::npm still doesn't serve $spec after 5 minutes"
+                exit 1
+              fi
+              sleep 10
+            done
+          done
+
+      - uses: actions/create-github-app-token@v3
+        id: apps-token
+        if: steps.changesets.outputs.published == 'true'
+        with:
+          app-id: ${{ secrets.WILLYIMBOT_APP_ID }}
+          private-key: ${{ secrets.WILLYIMBOT_PRIVATE_KEY }}
+          repositories: acme
+          permission-contents: write
+
+      - name: Start Renovate
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ steps.apps-token.outputs.token }}
+        run: gh api repos/wovalle/acme/dispatches -f event_type=willyim-published
