@@ -50,4 +50,5 @@ npx changeset                # describe a change to a package; required to relea
 
 CI (`.github/workflows/ci.yml`) builds, typechecks and tests every package, typechecks and tests the IdP (`apps/idp`), and typechecks and builds the registry (`apps/ui`), on each PR.
 `release.yml` runs on `main`: pending changesets become a "Version Packages" PR, and merging
-it publishes to npm. See [`.changeset/README.md`](.changeset/README.md).
+it publishes to npm. See [`.changeset/README.md`](.changeset/README.md). A publish then starts
+Renovate, which opens a PR in each app that uses these packages and merges it when that app's checks pass.
