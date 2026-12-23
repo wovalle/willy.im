@@ -65,7 +65,8 @@ describe("sign-in page", () => {
       "Closed is invite-only, and that email isn&#x27;t invited.",
     )
     const html = await render("/login?error=Call%20555-0100%20now&error_description=Call%20555-0100%20now")
-    expect(html).not.toContain("555")
+    // What a person reads. The language form's `action` is the page's own URL, query and all.
+    expect(html.replace(/<[^>]*>/g, " ")).not.toContain("555")
   })
 })
 
