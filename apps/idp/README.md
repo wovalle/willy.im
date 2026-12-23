@@ -84,10 +84,37 @@ does not use. The redirect URI to register with Discord is
 `https://idp.willy.im/auth/callback/discord` — note `basePath` is `/auth`, not
 Better Auth's default `/api/auth`.
 
-`disableImplicitSignUp` is load-bearing on that provider: without it, "Login with
-Discord" would mint a willy.im account for anyone who found the endpoint,
-straight past the `allow_signup` gate (which reads a clientId off a sign-in
-request, and an OAuth callback carries none).
+`disableSignUp` is load-bearing on that provider: without it, "Login with
+Discord" would mint a willy.im account for anyone who found the endpoint, with an
+email Discord may not have verified.
+
+## Google sign-in
+
+"Continue with Google" on `/login`, and "Connect Google" on `/account`. On when the
+Worker secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are both set; without
+them neither shows and nothing else changes.
+
+```bash
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+```
+
+The Google OAuth client is of type Web application, with one redirect URI per
+host: `https://idp.willy.im/auth/callback/google` and
+`https://idp.kasso.do/auth/callback/google`.
+
+- **It ends at the app that started it.** The oauth-provider plugin keeps the
+  authorize request in the OAuth state while the person is at Google, and the
+  callback resumes it. A failure returns to the same `/login` URL, so another way
+  in still ends there.
+- **Invite-only holds.** The `allow_signup` gate reads the app from that same
+  state (`clientIdFromSignInRequest`), because the callback's own request names
+  none.
+- **Which account it opens.** Someone already connected is matched by Google's
+  permanent id. The first time, by email, and only when Google runs that mailbox:
+  Gmail, or a Workspace domain. For any other address Google's "verified" can be
+  years old, so the person signs in with an emailed code and connects Google from
+  `/account` (`app/lib/google.server.ts`).
 
 ## What an app gets
 
@@ -166,7 +193,7 @@ to design around:
 
 ## Status
 
-Built: email (magic-link + OTP) and passkey sign-in · OIDC provider
+Built: email (magic-link + OTP), passkey and Google sign-in · OIDC provider
 (authorize/token/userinfo/JWKS, RFC 8414 metadata) · per-app workspaces with
 role claims · admin console (apps, users, workspaces, app detail) · management
 API + OpenAPI · client-secret rotation · custom domains · app admins/members +

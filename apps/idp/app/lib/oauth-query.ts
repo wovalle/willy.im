@@ -37,6 +37,15 @@ export function withoutSignedQuery(search: string | URLSearchParams): string {
   return query ? `?${query}` : ""
 }
 
+/** `href` without what a failed OAuth callback appended to it. */
+export function withoutCallbackError(href: string): string {
+  const url = new URL(href)
+  if (!url.searchParams.has("error")) return href
+  url.searchParams.delete("error")
+  url.searchParams.delete("error_description")
+  return url.href
+}
+
 /**
  * Drops an expired authorize query from the current URL, so the client plugin
  * stops attaching it. True when it did. Plain `history.replaceState` (keeping

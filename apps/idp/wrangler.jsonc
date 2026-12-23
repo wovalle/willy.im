@@ -28,6 +28,11 @@
     // OAuth2 half. Redirect URI registered with Discord:
     // https://idp.willy.im/auth/callback/discord
     "DISCORD_CLIENT_ID": "1545640954562871467",
+    // "Continue with Google" is on when the Worker secrets GOOGLE_CLIENT_ID and
+    // GOOGLE_CLIENT_SECRET are both set — `wrangler secret put GOOGLE_CLIENT_ID`,
+    // then the same for the other. Redirect URIs registered with Google:
+    // https://idp.willy.im/auth/callback/google and
+    // https://idp.kasso.do/auth/callback/google
     // Error reporting goes to GlitchTip (bugs.romo.fyi, org kasso, project idp)
     // when the Worker secret GLITCHTIP_DSN is set —
     // `wrangler secret put GLITCHTIP_DSN`. Unset ⇒ nothing is reported.

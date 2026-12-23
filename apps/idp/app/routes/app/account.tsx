@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { useNavigate, useRevalidator } from "react-router"
-import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react"
+import { Form, redirect, useNavigate, useNavigation, useRevalidator } from "react-router"
+import { Check, Fingerprint, Loader2, Plus, Trash2 } from "lucide-react"
 
 import type { Route } from "./+types/account"
 import { consoleContext } from "~/lib/console.server"
 import { authClient, authErrorText } from "~/lib/auth-client"
 import { BRAND, pageTitle } from "~/lib/brand"
+import { googleConfigured } from "~/lib/google.server"
 import { NAME_MAX_LENGTH } from "~/lib/name-step"
 import { Avatar } from "~/components/avatar"
 import { Button } from "~/components/ui/button"
@@ -29,7 +30,17 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   })) as Passkey[]
   // Who they are is the session's, not an authorization fact.
   const session = await context.services.auth.api.getSession({ headers: request.headers })
+  // An admin acting as this person has no business connecting a Google account
+  // to them: it would open theirs from then on.
+  const google = googleConfigured(context.getAppEnv()) && !session?.session.impersonatedBy
+  const accounts = google ? await context.services.auth.api.listUserAccounts({ headers: request.headers }) : []
   return {
+    google: google
+      ? {
+          connected: accounts.some((account) => account.providerId === "google"),
+          error: new URL(request.url).searchParams.get("error"),
+        }
+      : null,
     user: {
       id: session?.user.id ?? "",
       name: session?.user.name ?? null,
@@ -40,8 +51,41 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   }
 }
 
+/** Connect Google: off to Google and back here (link.discord.tsx does the same). */
+export async function action({ request, context: router }: Route.ActionArgs) {
+  const context = router.get(appContext)
+  const session = await context.services.auth.api.getSession({ headers: request.headers })
+  if (!session) throw redirect("/login")
+  if (!googleConfigured(context.getAppEnv()) || session.session.impersonatedBy)
+    throw new Response("Not available", { status: 403 })
+
+  const { headers, response } = await context.services.auth.api.linkSocialAccount({
+    body: { provider: "google", callbackURL: "/account", errorCallbackURL: "/account" },
+    headers: request.headers,
+    returnHeaders: true,
+  })
+  // The callback compares `state` with a cookie, so it has to reach the browser.
+  const cookies = new Headers()
+  for (const cookie of headers.getSetCookie()) cookies.append("set-cookie", cookie)
+  throw redirect(response.url, { headers: cookies })
+}
+
+/** A callback's `?error=`, in words the person can act on; null when they backed out. */
+function googleErrorText(code: string): string | null {
+  switch (code) {
+    case "access_denied":
+      return null
+    case "account_already_linked_to_different_user":
+      return `That Google account already opens a different ${BRAND} account. Pick another one.`
+    case "unable_to_link_account":
+      return "Google hasn't verified the email on that account. Verify it with Google, then try again."
+    default:
+      return "Google didn't finish connecting. Try again."
+  }
+}
+
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { user, passkeys } = loaderData
+  const { user, passkeys, google } = loaderData
   const navigate = useNavigate()
   const revalidator = useRevalidator()
   const [pending, setPending] = useState<null | "signout" | "add" | string>(null)
@@ -159,6 +203,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         </CardContent>
       </Card>
 
+      {google ? <GoogleCard {...google} /> : null}
+
       <section aria-label="Session">
         <Button variant="outline" onClick={signOut} disabled={!!pending}>
           {pending === "signout" ? <Loader2 className="size-4 animate-spin" /> : null}
@@ -166,6 +212,42 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         </Button>
       </section>
     </div>
+  )
+}
+
+function GoogleCard({ connected, error }: { connected: boolean; error: string | null }) {
+  const leaving = useNavigation().formMethod === "POST"
+  const errorText = error && googleErrorText(error)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Google</CardTitle>
+        <CardDescription>
+          {connected ? "You can sign in with your Google account." : "Sign in with your Google account, without a code."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col items-start gap-4">
+        {connected ? (
+          <p className="flex items-center gap-2 text-sm">
+            <Check className="text-primary size-4" />
+            Connected
+          </p>
+        ) : (
+          <Form method="post">
+            <Button type="submit" variant="outline" disabled={leaving}>
+              {leaving ? <Loader2 className="size-4 animate-spin" /> : <img src="/google.svg" alt="" className="size-4" />}
+              Connect Google
+            </Button>
+          </Form>
+        )}
+        {errorText ? (
+          <p role="alert" className="text-destructive text-sm">
+            {errorText}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }
 
