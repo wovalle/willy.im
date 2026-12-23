@@ -12,3 +12,8 @@ worker-configuration.d.ts
 # Env
 .dev.vars
 .env
+
+# Browser tests
+/e2e/.state/
+/e2e/results/
+/e2e/screenshots/

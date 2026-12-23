@@ -267,7 +267,15 @@ anonymous.
 npm run dev --workspace=idp
 npm run test --workspace=idp
 npm run db:migrate --workspace=idp     # apply migrations to the local D1
+npm run e2e --workspace=idp            # sign in through a real browser
 ```
+
+`npm run e2e` (Playwright, `e2e/`) builds the IdP with its own local database
+and signs people in to two small apps, on a phone, in Spanish and in English:
+the code, the button in the email, an invitation, and Claude connecting. It
+leaves a picture of each screen in `e2e/screenshots/`; in CI they are the
+`idp-screenshots` artifact of the run. A first run on a machine needs
+`npx playwright install chromium`.
 
 Bindings and vars are in `wrangler.jsonc`; `app/lib/env.ts` is the parsed,
 validated view of them.
