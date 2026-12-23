@@ -69,3 +69,14 @@ jobs:
 
       - name: Resources after
         run: npx wrangler d1 execute db --remote --command "SELECT identifier, disabled FROM oauth_resource ORDER BY identifier"
+
+      # What people connected (Claude…), and how much of it is still in use. The
+      # log is public: counts, and no name a stranger's client gave itself.
+      - name: Connected clients
+        run: >-
+          npx wrangler d1 execute db --remote --command "
+          SELECT CASE WHEN c.name IN ('Claude', 'Claude Code') THEN c.name ELSE 'other' END AS client,
+          count(*) AS entries,
+          sum(EXISTS (SELECT 1 FROM oauth_refresh_token t WHERE t.client_id = c.client_id
+          AND t.revoked IS NULL AND t.expires_at > unixepoch() * 1000)) AS in_use
+          FROM oauth_client c WHERE json_extract(c.metadata, '$.app') IS NULL GROUP BY 1"
