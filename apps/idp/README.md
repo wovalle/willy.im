@@ -134,6 +134,19 @@ The address comes from the app's redirect URI: `<origin>/auth/login` next to
 applications: anyone can register an OAuth client (Claude does), so those resume
 their request or start over from where they came.
 
+## What people read
+
+The sign-in pages (`/login`, `/name`, `/consent`, `/invite/accept`) and the code
+email are in Spanish or English: the language picked on the page, else the
+browser's (`app/lib/lang.ts`). An invitation is in both, because nothing says which
+one the invited person reads. The words are in `app/lib/login-copy.ts` and
+`app/lib/emails.ts`. The console is in English.
+
+Consent has two forms. An app that signs people in shows what it will know. A client
+that asks for a `resource` (Claude, for an app's MCP server) gets a token with the
+person's own permissions there, so the page says it can use that app as them
+(`openedApps` in `app/lib/consent.server.ts`).
+
 ## What an app gets
 
 - **SSO** via OIDC (`/.well-known/openid-configuration`).

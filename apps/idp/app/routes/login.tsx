@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { data, useFetcher, useSearchParams } from "react-router"
+import { data, useSearchParams } from "react-router"
 import { Loader2 } from "lucide-react"
 
 import type { Route } from "./+types/login"
@@ -16,7 +16,8 @@ import { dropExpiredSignedQuery, LOGIN_QUERY_HEADER, withoutCallbackError } from
 import { signupPolicy } from "~/lib/signup.server"
 import { wayBack } from "~/lib/way-back.server"
 import { appContext } from "~/context"
-import { GuachiMark } from "~/components/guachi-mark"
+import { AppTiles } from "~/components/app-tiles"
+import { LanguageSwitch } from "~/components/language-switch"
 import { Button } from "~/components/ui/button"
 import {
   Card,
@@ -55,7 +56,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   return { ...page, wayBack: back, app: { name: client.name, icon: client.icon, inviteOnly: policy?.open === false } }
 }
 
-/** The language switch. */
+/** The language switch, of every sign-in page (components/language-switch.tsx). */
 export async function action({ request }: Route.ActionArgs) {
   const cookie = langCookie((await request.formData()).get("lang"))
   if (!cookie) throw new Response("Unknown language", { status: 400 })
@@ -64,7 +65,6 @@ export async function action({ request }: Route.ActionArgs) {
 
 const CODE_LENGTH = 6
 
-const TILE = "flex size-10 items-center justify-center rounded-lg"
 const BIG = "h-11 text-base"
 
 export default function Login({ loaderData }: Route.ComponentProps) {
@@ -72,7 +72,6 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const appName = app?.name ?? null
   const t = loginCopy[lang]
   const [searchParams] = useSearchParams()
-  const language = useFetcher()
   const [step, setStep] = useState<"email" | "code">("email")
   const [email, setEmail] = useState(() => searchParams.get("email") ?? "")
   const [code, setCode] = useState("")
@@ -208,23 +207,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     <main id="main" lang={lang} className="flex min-h-screen flex-col items-center justify-center gap-2 p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <div aria-hidden="true" className="mb-2 flex items-center gap-2">
-            {app ? (
-              <>
-                {app.icon ? (
-                  <img src={app.icon} alt="" referrerPolicy="no-referrer" className="size-10 rounded-lg object-contain" />
-                ) : (
-                  <span className={`${TILE} bg-secondary text-secondary-foreground text-lg font-semibold`}>
-                    {app.name[0].toUpperCase()}
-                  </span>
-                )}
-                <span className="text-muted-foreground">+</span>
-              </>
-            ) : null}
-            <span className={`${TILE} bg-primary/10 text-primary`}>
-              <GuachiMark className="size-7" />
-            </span>
-          </div>
+          <AppTiles app={app} />
           <CardTitle render={<h1 />} className="text-xl">
             {step === "code" ? t.codeHeading : t.heading(appName)}
           </CardTitle>
@@ -369,18 +352,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
         </CardContent>
       </Card>
 
-      <language.Form method="post">
-        <Button
-          type="submit"
-          variant="link"
-          name="lang"
-          value={lang === "es" ? "en" : "es"}
-          lang={lang === "es" ? "en" : "es"}
-          className="text-muted-foreground h-11"
-        >
-          {lang === "es" ? "English" : "Español"}
-        </Button>
-      </language.Form>
+      <LanguageSwitch lang={lang} />
     </main>
   )
 }

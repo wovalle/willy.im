@@ -1,10 +1,10 @@
-/** The languages the sign-in page speaks. */
+/** The languages the sign-in pages and emails speak. The console is in English. */
 export type Lang = "en" | "es"
 
 const isLang = (value: unknown): value is Lang => value === "en" || value === "es"
 
 /** The person's own pick (a cookie), else the first one their browser asks for, else English. */
-export function langOf(request: Request): Lang {
+export function langOf(request: Pick<Request, "headers">): Lang {
   const picked = /(?:^|;\s*)lang=(\w+)/.exec(request.headers.get("cookie") ?? "")?.[1]
   if (isLang(picked)) return picked
   const asked = (request.headers.get("accept-language") ?? "")

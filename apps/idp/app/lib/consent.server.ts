@@ -1,6 +1,9 @@
 import { eq } from "drizzle-orm"
 
 import * as schema from "../db/schema"
+import { listApplications } from "./admin.server"
+import { BRAND } from "./brand"
+import { idpAudiences } from "./claims.server"
 import { clientDisplayName, clientHost, hostOf, UNNAMED_CLIENT } from "./client-display"
 import { unwrapJson } from "./metadata"
 import type { BaseServiceContext } from "./services"
@@ -57,4 +60,28 @@ export async function consentClient(
   const host =
     (redirectUri && redirectUris.includes(redirectUri) ? hostOf(redirectUri) : null) ?? clientHost(client)
   return { name, host: host === name ? null : host, icon: httpsOnly(row.icon) }
+}
+
+/**
+ * The apps a consent request opens up to the client, by name: whoever owns each
+ * `resource` it asks a token for (RFC 8707). That token carries the person's own
+ * permissions there (claims.server.ts), so this is what Claude is really asking
+ * for. An app asking for its own resource opens nothing new.
+ */
+export async function openedApps(
+  ctx: BaseServiceContext,
+  clientId: string | null,
+  resources: string[],
+): Promise<string[]> {
+  if (resources.length === 0) return []
+  const applications = (await listApplications(ctx)).filter((a) => a.app)
+  const own = applications.find((a) => a.clientId === clientId)?.app
+  const idp = idpAudiences(ctx.getAppEnv)
+  const names = resources.flatMap((resource) => {
+    if (idp.includes(resource)) return [BRAND]
+    const owner = applications.find((a) => a.resources.includes(resource))
+    if (!owner) return [hostOf(resource) ?? resource]
+    return owner.app === own ? [] : [clientDisplayName(owner)]
+  })
+  return [...new Set(names)]
 }

@@ -1,43 +1,67 @@
 import { useState } from "react"
-import { Check, Loader2 } from "lucide-react"
+import { redirect } from "react-router"
+import { Loader2 } from "lucide-react"
 
 import type { Route } from "./+types/consent"
-import { authClient, authErrorText } from "~/lib/auth-client"
-import { BRAND, pageTitle } from "~/lib/brand"
-import { consentClient } from "~/lib/consent.server"
+import { authClient } from "~/lib/auth-client"
+import { pageTitle } from "~/lib/brand"
+import { consentClient, openedApps } from "~/lib/consent.server"
+import { langOf } from "~/lib/lang"
+import { loginCopy, signInErrorText } from "~/lib/login-copy"
 import { signedQueryExpired } from "~/lib/oauth-query"
 import { wayBack } from "~/lib/way-back.server"
-import { GuachiMark } from "~/components/guachi-mark"
+import { AppTiles } from "~/components/app-tiles"
+import { Avatar } from "~/components/avatar"
+import { LanguageSwitch } from "~/components/language-switch"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
 
-export function meta() {
-  return pageTitle("Authorize")
+export function meta({ loaderData }: Route.MetaArgs) {
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].consentTitle)
 }
 
 // The plugin sends the user here with the authorization request on the query
-// (client_id, scope, redirect_uri, …, signed). client_id is an opaque id, so
-// the client is looked up and named by what it registered.
+// (client_id, scope, redirect_uri, resource, …, signed). client_id is an opaque
+// id, so the client is looked up and named by what it registered.
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
-  const params = new URL(request.url).searchParams
+  const { search, searchParams: params } = new URL(request.url)
+  const session = await context.services.auth.api.getSession({ headers: request.headers })
+  if (!session) throw redirect(`/login${search}`)
+
+  const clientId = params.get("client_id")
+  const redirectUri = params.get("redirect_uri")
+  const [client, opens, back] = await Promise.all([
+    consentClient(context, clientId, redirectUri),
+    openedApps(context, clientId, params.getAll("resource")),
+    wayBack(context, clientId, redirectUri),
+  ])
   return {
-    client: await consentClient(context, params.get("client_id"), params.get("redirect_uri")),
-    wayBack: await wayBack(context, params.get("client_id"), params.get("redirect_uri")),
+    lang: langOf(request),
+    client,
+    opens,
+    wayBack: back,
     scopes: (params.get("scope") ?? "").split(/\s+/).filter(Boolean),
+    user: {
+      id: session.user.id,
+      name: session.user.name || null,
+      email: session.user.email,
+      image: session.user.image ?? null,
+    },
+    // The same request, answered by another account.
+    login: `/login${search}`,
   }
 }
 
-const SCOPE_LABELS: Record<string, string> = {
-  openid: "Know it's you",
-  profile: "See your name and picture",
-  email: "See your email address",
-  offline_access: "Keep you signed in",
-}
+const BIG = "h-11 w-full text-base"
+
+/** Where a client installed on the person's own computer (Claude Code) takes its answer. */
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/
 
 export default function Consent({ loaderData }: Route.ComponentProps) {
-  const { client, scopes } = loaderData
+  const { lang, client, opens, scopes, user, login } = loaderData
+  const t = loginCopy[lang]
   const [pending, setPending] = useState<null | "accept" | "deny">(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,7 +72,7 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
     // starts another one, which comes straight back here to be answered.
     if (signedQueryExpired(window.location.search)) {
       if (accept && loaderData.wayBack) return window.location.assign(loaderData.wayBack)
-      setError(`This request expired. Go back to ${client.name} and sign in again.`)
+      setError(t.consentExpired(client.name))
       return
     }
     setPending(accept ? "accept" : "deny")
@@ -59,77 +83,99 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
       const redirectUri = d?.url ?? d?.redirect_uri
       if (error || !redirectUri) {
         setPending(null)
-        setError(error ? authErrorText(error, "Couldn't complete authorization.") : "Couldn't complete authorization.")
+        setError(signInErrorText(t, client.name, error ?? {}))
         return
       }
       window.location.href = redirectUri
     } catch {
       setPending(null)
-      setError("Couldn't complete authorization.")
+      setError(t.failed)
     }
   }
 
+  const sharesName = scopes.includes("profile")
+  const from = client.host && LOOPBACK.test(client.host) ? t.thisComputer : (client.host ?? client.name)
+  const sharesEmail = scopes.includes("email")
+  const shared = [
+    ...(sharesName && user.name ? [{ label: t.shareName, value: user.name }] : []),
+    ...(sharesEmail ? [{ label: t.shareEmail, value: user.email }] : []),
+    ...(sharesName ? [{ label: t.sharePicture, value: t.fromAccount }] : []),
+  ]
+  const opened = new Intl.ListFormat(lang).format(opens)
+  const alsoKnows = sharesName && sharesEmail ? t.what.both : sharesName ? t.what.name : t.what.email
+
   return (
-    <main id="main" className="flex min-h-screen flex-col items-center justify-center p-6">
+    <main id="main" lang={lang} className="flex min-h-screen flex-col items-center justify-center gap-2 p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          {client.icon ? (
-            <img
-              src={client.icon}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="mb-2 size-10 rounded-lg object-contain"
-            />
-          ) : (
-            <div className="bg-primary/10 text-primary mb-2 flex size-10 items-center justify-center rounded-lg">
-              <GuachiMark className="size-7" />
-            </div>
-          )}
-          <CardTitle>Continue with your {BRAND} account</CardTitle>
+          <AppTiles app={client} />
+          <CardTitle render={<h1 />} className="text-xl">
+            {opened ? t.connectHeading(client.name, opened) : t.consentHeading(client.name)}
+          </CardTitle>
           <CardDescription>
-            <span className="text-foreground font-medium">{client.name}</span> wants to know who you are. If
-            you allow it, El {BRAND} will tell it.
-            {client.host ? <span className="mt-1 block text-xs">You'll go back to {client.host}</span> : null}
+            {opened ? (
+              <>
+                {t.connectFrom} <span className="text-foreground font-medium">{from}</span>
+              </>
+            ) : shared.length > 0 ? (
+              t.consentIntro(client.name)
+            ) : (
+              t.consentOnlyYou(client.name)
+            )}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          {scopes.length > 0 ? (
+        <CardContent className="flex flex-col gap-4">
+          {opened ? (
             <>
-              <h2 className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">
-                It will be able to
-              </h2>
-              <ul className="flex flex-col gap-2">
-                {scopes.map((s) => (
-                  <li key={s} className="flex items-start gap-2 text-sm">
-                    <Check className="text-primary mt-0.5 size-4 shrink-0" />
-                    {SCOPE_LABELS[s] ?? s}
-                  </li>
-                ))}
-              </ul>
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+                <p className="font-medium">{t.connectAsYou(opened)}</p>
+                <p className="text-muted-foreground mt-1">
+                  {scopes.includes("offline_access") ? t.connectReachAway : t.connectReach}
+                </p>
+              </div>
+              {shared.length > 0 ? <p className="text-muted-foreground">{t.connectAlso(alsoKnows)}</p> : null}
             </>
+          ) : shared.length > 0 ? (
+            <dl className="flex flex-col gap-2">
+              {shared.map(({ label, value }) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground shrink-0">{label}</dt>
+                  <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
+                </div>
+              ))}
+            </dl>
           ) : null}
+
+          <div className="flex items-center gap-3 rounded-lg border p-3">
+            <Avatar userId={user.id} src={user.image} size={32} />
+            <div className="min-w-0 flex-1">
+              {user.name ? <p className="truncate font-medium">{user.name}</p> : null}
+              <p className="text-muted-foreground truncate">{user.email}</p>
+            </div>
+            <a href={login} className="shrink-0 py-2 underline underline-offset-4">
+              {t.changeAccount}
+            </a>
+          </div>
+
           {error ? (
-            <p className="text-destructive mt-3 text-sm" role="alert">
+            <p className="text-destructive" role="alert">
               {error}
             </p>
           ) : null}
         </CardContent>
         <CardFooter className="flex flex-col gap-2">
-          <Button className="w-full" onClick={() => decide(true)} disabled={!!pending}>
+          <Button className={BIG} onClick={() => decide(true)} disabled={!!pending}>
             {pending === "accept" ? <Loader2 className="size-4 animate-spin" /> : null}
-            Allow
+            {opened ? t.connect(client.name) : t.allow}
           </Button>
-          <Button
-            variant="ghost"
-            className="w-full"
-            onClick={() => decide(false)}
-            disabled={!!pending}
-          >
+          <Button variant="ghost" className={BIG} onClick={() => decide(false)} disabled={!!pending}>
             {pending === "deny" ? <Loader2 className="size-4 animate-spin" /> : null}
-            Deny
+            {t.cancel}
           </Button>
+          {!opened && client.host ? <p className="text-muted-foreground text-xs">{t.back(client.host)}</p> : null}
         </CardFooter>
       </Card>
+      <LanguageSwitch lang={lang} />
     </main>
   )
 }
