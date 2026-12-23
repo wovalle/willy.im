@@ -21,6 +21,7 @@ import { googleConfigured, validateGoogleUser } from "./google.server"
 import { linkVerifiedIdentity } from "./identities.server"
 import { langOf } from "./lang"
 import { claimInvitationsForUser } from "./members.server"
+import { clientDocuments, oneGrantAtATime } from "./mcp-clients.server"
 import { nameStep } from "./name-step"
 import { LOGIN_QUERY_HEADER, signInLinkQuery } from "./oauth-query"
 import type { BaseServiceContext } from "./services"
@@ -379,8 +380,9 @@ export function createAuthService(
         }),
         // ── MCP / resource servers ──────────────────────────────────────────
         // An MCP client (Claude, Claude Code, …) discovers this server from the
-        // resource's protected-resource metadata, registers itself (RFC 7591,
-        // anonymously — it is a public client with PKCE), and asks for a token
+        // resource's protected-resource metadata, says who it is (with the URL
+        // of its own document, mcp-clients.server.ts, else by registering
+        // itself, RFC 7591: it is a public client with PKCE), and asks for a token
         // with `resource=<the MCP url>` (RFC 8707). The plugin then mints a JWT
         // access token with that audience, and the claims below stamp the
         // user's permissions FOR THE APP THAT OWNS THE RESOURCE on it — so the
@@ -426,6 +428,8 @@ export function createAuthService(
           return { ...picture, ...(await customClaimsFor(context.db, user.id, metadata)) }
         },
       }),
+      clientDocuments,
+      oneGrantAtATime,
       // Impersonation. Only users with the `admin` role (= superadmin allowlist,
       // synced above) may impersonate; impersonation sessions last 1h. App-scoped
       // impersonation by app-admins is enforced in our own route, not here.
@@ -437,6 +441,8 @@ export function createAuthService(
   })
 }
 
-export type AuthService = ReturnType<typeof createAuthService>
+// An interface, so types that mention it name it: written out at each use, it is
+// more than the compiler will emit (TS7056).
+export interface AuthService extends ReturnType<typeof createAuthService> {}
 export type User = AuthService["$Infer"]["Session"]["user"]
 export type Session = AuthService["$Infer"]["Session"]["session"]

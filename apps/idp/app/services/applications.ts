@@ -124,7 +124,9 @@ export const applications = declareService((ctx) => {
         hints: { readOnly: true },
         ...io("applications.list"),
       },
-      async () => ({ applications: (await listApplications(ctx)).map(toApplication) }),
+      async () => ({
+        applications: (await listApplications(ctx)).filter((a) => a.app).map(toApplication),
+      }),
     ),
 
     register: method(

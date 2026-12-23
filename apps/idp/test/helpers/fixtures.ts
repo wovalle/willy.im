@@ -52,6 +52,8 @@ export async function createApplication(
     permissions?: string[]
     /** Resource types the app declares — the families `<type>:<id>` grants compose under. */
     resourceTypes?: ResourceTypeDecl[]
+    /** Its protected resources: what a client like Claude asks a token for. */
+    resources?: string[]
     redirectUris?: string[]
   },
 ) {
@@ -66,6 +68,7 @@ export async function createApplication(
       allow_signup: input.allowSignup ?? false,
       permissions: input.permissions ?? [],
       resource_types: input.resourceTypes ?? [],
+      resources: input.resources ?? [],
     },
     createdAt: new Date(),
     updatedAt: new Date(),

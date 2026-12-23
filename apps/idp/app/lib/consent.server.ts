@@ -26,6 +26,9 @@ const httpsOnly = (url: string | null | undefined) => {
   }
 }
 
+/** A redirect as registered; on this computer any port will do (RFC 8252 §7.3), so without it. */
+const registeredForm = (uri: string) => uri.replace(/^(http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])):\d+/, "$1")
+
 /**
  * The client a consent request is for, by the `client_id` the plugin put on the
  * consent URL. Only public registration data is read — the same the plugin's
@@ -57,8 +60,8 @@ export async function consentClient(
   const name = clientDisplayName(client)
   // The redirect this request will actually use, when it is one the client
   // registered (the plugin already checked; this keeps the page honest anyway).
-  const host =
-    (redirectUri && redirectUris.includes(redirectUri) ? hostOf(redirectUri) : null) ?? clientHost(client)
+  const registered = redirectUri && redirectUris.some((uri) => registeredForm(uri) === registeredForm(redirectUri))
+  const host = (registered ? hostOf(redirectUri) : null) ?? clientHost(client)
   return { name, host: host === name ? null : host, icon: httpsOnly(row.icon) }
 }
 

@@ -3,7 +3,7 @@ import { Form, Link, useActionData, useNavigation } from "react-router"
 import { ChevronRight, Loader2, Plus } from "lucide-react"
 
 import type { Route } from "./+types/applications"
-import { clientDisplayName } from "~/lib/client-display"
+import { clientDisplayName, UNNAMED_CLIENT } from "~/lib/client-display"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
 import { parseUriList } from "~/lib/validate"
 import { Badge } from "~/components/ui/badge"
@@ -24,7 +24,11 @@ import { appContext } from "~/context"
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
   const ctx = await consoleContext(context, request, null, "*")
-  return { applications: (await ctx.services.applications.list()).applications }
+  const [{ applications }, { clients }] = await Promise.all([
+    ctx.services.applications.list(),
+    ctx.services.clients.list(),
+  ])
+  return { applications, clients }
 }
 
 export async function action({ request, context: router }: Route.ActionArgs) {
@@ -52,7 +56,7 @@ export async function action({ request, context: router }: Route.ActionArgs) {
 }
 
 export default function AdminApplications({ loaderData }: Route.ComponentProps) {
-  const { applications } = loaderData
+  const { applications, clients } = loaderData
   const actionData = useActionData<typeof action>()
   const nav = useNavigation()
   const busy = nav.state !== "idle"
@@ -187,6 +191,39 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
           </TableBody>
         </Table>
       )}
+
+      {clients.length > 0 ? (
+        <section aria-labelledby="connected" className="mt-6 flex flex-col gap-4">
+          <h2 id="connected" className="text-base font-semibold tracking-tight">
+            Connected by people
+          </h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>People</TableHead>
+                <TableHead>Connections</TableHead>
+                <TableHead>Last used</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clients.map((c) => (
+                <TableRow key={c.clientId} className={c.connections ? undefined : "text-muted-foreground"}>
+                  <TableCell>
+                    <span className="font-medium">{c.name?.trim() || c.host || UNNAMED_CLIENT}</span>
+                    {c.name && c.host ? (
+                      <span className="text-muted-foreground block text-xs">{c.host}</span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>{c.people}</TableCell>
+                  <TableCell>{c.connections}</TableCell>
+                  <TableCell>{c.lastUsedAt ? new Date(c.lastUsedAt).toLocaleDateString() : "Never"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
+      ) : null}
     </div>
   )
 }
