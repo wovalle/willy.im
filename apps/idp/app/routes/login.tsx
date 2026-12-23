@@ -319,7 +319,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
                 required
                 disabled={busy}
                 autoFocus
-                className="h-14 text-center font-mono text-2xl tracking-[0.4em] md:text-2xl"
+                className="h-14 text-center font-mono text-2xl indent-[0.4em] tracking-[0.4em] md:text-2xl"
               />
               <Button type="submit" disabled={busy || code.length < CODE_LENGTH} className={BIG}>
                 {pending === "code" ? <Loader2 className="size-4 animate-spin" /> : null}

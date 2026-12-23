@@ -59,8 +59,8 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
           </Form>
         </div>
       ) : null}
-      <header className="flex items-center justify-between border-b pb-4">
-        <nav className="flex items-center gap-5" aria-label="Primary">
+      <header className="flex items-center justify-between gap-4 border-b pb-4">
+        <nav className="flex shrink-0 items-center gap-5" aria-label="Primary">
           <Link to="/" className="mr-1 flex items-center gap-2 no-underline">
             <GuachiMark className="text-primary size-6" />
             <span className="font-semibold">{BRAND}</span>
@@ -84,14 +84,14 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
           aria-label="Account settings"
           aria-current={accountActive ? "page" : undefined}
           className={cn(
-            "flex items-center gap-2 text-sm no-underline transition-colors",
+            "flex min-w-0 items-center gap-2 text-sm no-underline transition-colors",
             accountActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {userId ? <Avatar userId={userId} src={image} size={24} /> : null}
           {/* The name is who you are; the email is only the fallback for an
               account that hasn't set one. */}
-          <span>{name || email}</span>
+          <span className="truncate">{name || email}</span>
         </Link>
       </header>
 
