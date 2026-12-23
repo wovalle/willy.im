@@ -615,6 +615,7 @@ app's own resource list can't be read.
 | service | methods |
 | --- | --- |
 | `applications` | `list`, `register` (IdP level); `get`, `update`, `delete`, `rotate_secret` |
+| `clients` | `list`, `delete` (IdP level): what people connect, like Claude |
 | `catalog` | `declare` |
 | `members` | `list`, `invite`, `set_access`, `remove` |
 | `invitations` | `list`, `resend`, `revoke` |

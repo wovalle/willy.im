@@ -130,3 +130,18 @@ test("Google opens, and will answer here", async ({ page, baseURL, t }) => {
   await page.waitForURL("https://accounts.google.com/**")
   expect(new URL(page.url()).searchParams.get("redirect_uri")).toBe(`${baseURL}/auth/callback/google`)
 })
+
+test("the console, with what people connected apart from the apps", async ({ page, lang, t, shot }) => {
+  const email = `admin-${lang}@example.com`
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("/login")
+  await onPage(page, t.heading(null))
+  await askForCode(page, t, email)
+  await page.getByLabel(t.code).fill((await codeMail(email)).code)
+
+  await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
+  const connected = page.getByRole("region", { name: "Connected by people" })
+  await expect(connected.getByRole("row")).toHaveCount(4)
+  await expect(connected.getByRole("row", { name: "Claude Code" })).toContainText("claude.ai")
+  await shot(page, "applications")
+})

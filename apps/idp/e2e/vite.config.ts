@@ -18,6 +18,7 @@ export default defineConfig({
           BETTER_AUTH_URL: "http://localhost:5173",
           BETTER_AUTH_SECRET: "e2e-only-not-a-secret-e2e-only-not-a-secret",
           IDP_EXTRA_DOMAINS: "",
+          ADMIN_EMAILS: "admin-es@example.com,admin-en@example.com",
           // Enough for the button to show; nothing here reaches Google.
           GOOGLE_CLIENT_ID: "e2e",
           GOOGLE_CLIENT_SECRET: "e2e",

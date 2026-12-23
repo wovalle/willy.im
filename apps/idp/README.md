@@ -147,6 +147,17 @@ that asks for a `resource` (Claude, for an app's MCP server) gets a token with t
 person's own permissions there, so the page says it can use that app as them
 (`openedApps` in `app/lib/consent.server.ts`).
 
+## What people connect
+
+Claude and other MCP clients are OAuth clients too, but nobody registers them. They
+say who they are with a URL (a [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/)),
+so Claude is one client and Claude Code another, for every person and every app. A
+client that doesn't do that registers itself, once per connection. Both are in
+`app/lib/mcp-clients.server.ts`.
+
+`clients.list` says who still uses each one and `clients.delete` removes them; the
+console shows them under the applications.
+
 ## What an app gets
 
 - **SSO** via OIDC (`/.well-known/openid-configuration`).
