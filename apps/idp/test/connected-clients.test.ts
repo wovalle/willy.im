@@ -151,8 +151,8 @@ describe("connected clients", () => {
     const services = await asAdmin()
     const { clients: list } = await services.clients.list()
     expect(list.map((c) => [c.name, c.host, c.source, c.people, c.connections]).sort()).toEqual([
-      ["Claude", "claude.ai", "document", 2, 3],
       ["Claude Code", "claude.ai", "document", 1, 1],
+      ["Claude", "claude.ai", "document", 2, 3],
     ])
     expect(list.every((c) => c.lastUsedAt)).toBe(true)
     expect((await services.applications.list()).applications.map((a) => a.app).sort()).toEqual(["bender", "ink"])
