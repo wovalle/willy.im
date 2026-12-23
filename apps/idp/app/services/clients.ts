@@ -3,7 +3,7 @@ import { and, count, countDistinct, gt, inArray, isNull, max } from "drizzle-orm
 
 import * as schema from "../db/schema"
 import { listApplications } from "../lib/admin.server"
-import { clientHost } from "../lib/client-display"
+import { clientHost, hostOf } from "../lib/client-display"
 import { io } from "./io"
 
 const token = schema.oauthRefreshToken
@@ -47,7 +47,8 @@ export const clients = declareService((ctx) => {
         const clients = all.map((c) => ({
           clientId: c.clientId,
           name: c.name,
-          host: clientHost(c),
+          // Its document is read there, so that host is proven; the rest is what it says.
+          host: c.documented ? hostOf(c.clientId) : clientHost(c),
           source: c.documented ? ("document" as const) : ("registration" as const),
           people: liveBy.get(c.clientId)?.people ?? 0,
           connections: liveBy.get(c.clientId)?.connections ?? 0,
