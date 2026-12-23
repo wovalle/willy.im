@@ -125,15 +125,14 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   // another way in still ends at the app.
   async function continueWithGoogle() {
     start("google")
-    const { error } = await authClient.signIn.social({
+    const { data, error } = await authClient.signIn.social({
       provider: "google",
       callbackURL: safeNext(window.location.search) ?? "/",
       errorCallbackURL: window.location.href,
     })
-    // Otherwise the browser is already on its way to Google.
-    if (!error) return
+    if (data?.url) return window.location.assign(data.url)
     setPending(null)
-    setError(error)
+    setError(error ?? {})
   }
 
   async function sendCode() {
