@@ -6,6 +6,7 @@ import { authClient, authErrorText } from "~/lib/auth-client"
 import { BRAND, pageTitle } from "~/lib/brand"
 import { consentClient } from "~/lib/consent.server"
 import { signedQueryExpired } from "~/lib/oauth-query"
+import { wayBack } from "~/lib/way-back.server"
 import { GuachiMark } from "~/components/guachi-mark"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
@@ -23,6 +24,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams
   return {
     client: await consentClient(context, params.get("client_id"), params.get("redirect_uri")),
+    wayBack: await wayBack(context, params.get("client_id"), params.get("redirect_uri")),
     scopes: (params.get("scope") ?? "").split(/\s+/).filter(Boolean),
   }
 }
@@ -42,8 +44,10 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
   async function decide(accept: boolean) {
     setError(null)
     // Past its expiry the server rejects this decision (see oauth-query.ts), and
-    // the app's half of the handshake is as stale: it has to start over.
+    // the app's half of the handshake is as stale. An app with a login of its own
+    // starts another one, which comes straight back here to be answered.
     if (signedQueryExpired(window.location.search)) {
+      if (accept && loaderData.wayBack) return window.location.assign(loaderData.wayBack)
       setError(`This request expired. Go back to ${client.name} and sign in again.`)
       return
     }

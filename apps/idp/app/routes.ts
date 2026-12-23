@@ -9,6 +9,8 @@ export default [
   // not know yet.
   route("link/discord", "routes/link.discord.tsx"),
   route("impersonation/stop", "routes/impersonation.stop.ts"),
+  // Into an app by a new sign-in, when its request is gone.
+  route("continue", "routes/continue.ts"),
   route("consent", "routes/consent.tsx"),
   // Asked once, between signing in and consent, of whoever has no name yet.
   route("name", "routes/name.tsx"),

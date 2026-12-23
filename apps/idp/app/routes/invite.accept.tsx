@@ -6,6 +6,7 @@ import { BRAND, pageTitle } from "~/lib/brand"
 import { clientDisplayName } from "~/lib/client-display"
 import { claimInvitationsForUser, getInvitationByToken } from "~/lib/members.server"
 import { trackServerEvent } from "~/lib/luchy.server"
+import { wayBack } from "~/lib/way-back.server"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
@@ -23,8 +24,11 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   if (invite.expiresAt.getTime() < Date.now()) return { state: "expired" as const }
 
   const session = await context.services.auth.api.getSession({ headers: request.headers })
+  const application = await getApplicationByApp(context, invite.applicationId)
+  // Into the app that invited them, or the console when it has no address.
+  const next = (await wayBack(context, application?.clientId ?? null)) ?? "/"
 
-  // Already signed in as the invited email — claim now and land on the console.
+  // Already signed in as the invited email: claim now and go in.
   if (session && session.user.email.toLowerCase() === invite.email) {
     await claimInvitationsForUser(context, session.user)
     // Invitation acceptance is a GET side effect, so the Luchy middleware
@@ -41,16 +45,17 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
         { user: session.user.id, actor: session.session.impersonatedBy ?? undefined },
       ),
     )
-    throw redirect("/")
+    throw redirect(next)
   }
 
-  const application = await getApplicationByApp(context, invite.applicationId)
   return {
     state: "ready" as const,
     app: application ? clientDisplayName(application) : invite.applicationId,
     role: invite.role,
     email: invite.email,
     signedInAs: session?.user.email ?? null,
+    // Signing in claims the invitation (auth.server.ts), so this page is done by then.
+    login: `/login?${new URLSearchParams({ email: invite.email, next })}`,
   }
 }
 
@@ -76,7 +81,7 @@ export default function InviteAccept({ loaderData }: Route.ComponentProps) {
               ) : null}
               <Button
                 render={
-                  <Link to={`/login?email=${encodeURIComponent(loaderData.email)}`}>
+                  <Link to={loaderData.login}>
                     Accept &amp; sign in
                   </Link>
                 }

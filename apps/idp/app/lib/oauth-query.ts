@@ -9,10 +9,35 @@
  * sign-in page left open past that could not sign anyone in, by any method.
  *
  * An expired request is not resumed: the client's own half of the handshake
- * (its `state` and PKCE verifier) is just as stale by then, and the person may
- * not even want that app any more. The page drops the query and becomes a
- * plain sign-in; the app is where they start over.
+ * (its `state` and PKCE verifier) is just as stale by then. The page drops the
+ * query and becomes a plain sign-in whose `next` is the app's own login, which
+ * starts a new request (way-back.server.ts). A client with no such address
+ * (Claude) is where they start over.
  */
+
+/** Carries /login's query to the email's sign-in link (auth.server.ts). */
+export const LOGIN_QUERY_HEADER = "x-login-query"
+
+/** The longest page query a sign-in link carries; a real authorize request is about 1 KB. */
+const MAX_LOGIN_QUERY = 4000
+
+/** The sign-in link's query: the code, and what /login had on its URL. */
+export function signInLinkQuery(input: { email: string; code: string; pageQuery?: string | null }): string {
+  const query = new URLSearchParams({ email: input.email, code: input.code })
+  const page = input.pageQuery ?? ""
+  if (page.length > MAX_LOGIN_QUERY) return query.toString()
+  for (const [key, value] of new URLSearchParams(page))
+    if (key !== "email" && key !== "code") query.append(key, value)
+  return query.toString()
+}
+
+/** /login's query again, from a sign-in link that didn't work. */
+export function withoutCode(search: string | URLSearchParams): string {
+  const params = new URLSearchParams(search)
+  params.delete("code")
+  const query = params.toString()
+  return query ? `?${query}` : ""
+}
 
 /** Treat the query as expired this long before `exp`, so a request in flight doesn't cross it. */
 const EXPIRY_MARGIN_MS = 30_000
@@ -28,11 +53,12 @@ export function signedQueryExpired(search: string | URLSearchParams, now = Date.
   return !Number.isFinite(exp) || exp * 1000 - EXPIRY_MARGIN_MS <= now
 }
 
-/** `search` without the authorize request: `?email=…&next=…`, or "" when neither is set. */
-export function withoutSignedQuery(search: string | URLSearchParams): string {
+/** `search` without the authorize request: `?email=…&next=…`, or "" when neither is set. `next` replaces its own. */
+export function withoutSignedQuery(search: string | URLSearchParams, next?: string | null): string {
   const params = new URLSearchParams(search)
   const kept = new URLSearchParams()
   for (const [key, value] of params) if (LOGIN_PARAMS.includes(key)) kept.append(key, value)
+  if (next) kept.set("next", next)
   const query = kept.toString()
   return query ? `?${query}` : ""
 }
@@ -48,13 +74,14 @@ export function withoutCallbackError(href: string): string {
 
 /**
  * Drops an expired authorize query from the current URL, so the client plugin
- * stops attaching it. True when it did. Plain `history.replaceState` (keeping
+ * stops attaching it, and leaves `next` as where to go instead. True when it
+ * did. Plain `history.replaceState` (keeping
  * React Router's state): a router navigation would land after the auth request
  * that needs the clean URL.
  */
-export function dropExpiredSignedQuery(): boolean {
+export function dropExpiredSignedQuery(next?: string | null): boolean {
   if (!signedQueryExpired(window.location.search)) return false
-  const url = window.location.pathname + withoutSignedQuery(window.location.search)
+  const url = window.location.pathname + withoutSignedQuery(window.location.search, next)
   window.history.replaceState(window.history.state, "", url)
   return true
 }

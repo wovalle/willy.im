@@ -34,6 +34,10 @@ const en = {
   wrongCode: "That code isn't right. Check it and try again.",
   codeExpired: "That code expired. Ask for another one.",
   codeSpent: "Too many tries with that code. Ask for another one.",
+  signingIn: "Signing you in",
+  linkFailed: "This link didn't sign you in",
+  linkSpent: "The link expired or was already used.",
+  signInAgain: "Sign in again",
 }
 
 export type LoginCopy = typeof en
@@ -68,6 +72,10 @@ const es: LoginCopy = {
   wrongCode: "Ese código no es. Revísalo y prueba otra vez.",
   codeExpired: "Ese código venció. Pide otro.",
   codeSpent: "Demasiados intentos con ese código. Pide otro.",
+  signingIn: "Entrando",
+  linkFailed: "Este enlace no funcionó",
+  linkSpent: "El enlace venció o ya se usó.",
+  signInAgain: "Entrar otra vez",
 }
 
 export const loginCopy: Record<Lang, LoginCopy> = { en, es }

@@ -9,6 +9,7 @@ import { UNNAMED_CLIENT } from "~/lib/client-display"
 import { consentClient } from "~/lib/consent.server"
 import { NAME_MAX_LENGTH } from "~/lib/name-step"
 import { dropExpiredSignedQuery } from "~/lib/oauth-query"
+import { wayBack } from "~/lib/way-back.server"
 import { appContext } from "~/context"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -32,7 +33,10 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     url.searchParams.get("client_id"),
     url.searchParams.get("redirect_uri"),
   )
-  return { appName: client.name === UNNAMED_CLIENT ? null : client.name }
+  return {
+    appName: client.name === UNNAMED_CLIENT ? null : client.name,
+    wayBack: await wayBack(context, url.searchParams.get("client_id"), url.searchParams.get("redirect_uri")),
+  }
 }
 
 export default function Name({ loaderData }: Route.ComponentProps) {
@@ -47,7 +51,7 @@ export default function Name({ loaderData }: Route.ComponentProps) {
     setError(null)
     setPending(true)
     // Past its expiry the authorize request would take the name down with it
-    // (see oauth-query.ts): save without it, and the app is where they start over.
+    // (see oauth-query.ts): save without it, and the app starts another one.
     const requestExpired = dropExpiredSignedQuery()
     const { data, error } = await authClient.updateUser({ name: name.trim() })
     if (error) {
@@ -55,14 +59,14 @@ export default function Name({ loaderData }: Route.ComponentProps) {
       setError(authErrorText(error, "Couldn't save your name."))
       return
     }
-    if (requestExpired) {
+    if (requestExpired && !loaderData.wayBack) {
       setPending(false)
       setExpired(true)
       return
     }
     // The client plugin attached the authorize request, so the answer is where
     // it continues: consent, or back to the app.
-    window.location.assign((data as { url?: string } | null)?.url ?? "/")
+    window.location.assign((data as { url?: string } | null)?.url ?? loaderData.wayBack ?? "/")
   }
 
   return (

@@ -7,7 +7,7 @@ import * as inviteAccept from "../app/routes/invite.accept"
 import * as schema from "../app/db/schema"
 import type { AuthService } from "../app/lib/auth.server"
 import { clientDisplayName } from "../app/lib/client-display"
-import { createApplication } from "./helpers/fixtures"
+import { createApplication, createUser } from "./helpers/fixtures"
 import { createTestHarness, routerContext, type TestHarness } from "./helpers/harness"
 
 /**
@@ -137,5 +137,43 @@ describe("invite page", () => {
       context: routerContext({ ...h.ctx, services: { auth } }),
     } as never)
     expect(data).toMatchObject({ state: "ready", app: "Acme Invoices" })
+  })
+
+  it("ends in the app that invited them, signed in or not", async () => {
+    const { clientId } = await createApplication(h.ctx, {
+      app: "acme",
+      redirectUris: ["https://acme.test/auth/callback"],
+    })
+    await h.ctx.db.insert(schema.applicationInvitation).values({
+      applicationId: "acme",
+      email: "friend@example.com",
+      token: "tok",
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+    const into = `/continue?client_id=${clientId}`
+    const open = (user: { id: string; email: string } | null) => {
+      const auth = {
+        api: { getSession: async () => (user ? { user, session: { impersonatedBy: null } } : null) },
+      } as unknown as AuthService
+      return inviteAccept.loader({
+        request: new Request("https://idp.willy.im/invite/accept?token=tok"),
+        context: routerContext({
+          ...h.ctx,
+          services: { auth },
+          cloudflare: { ctx: { waitUntil: (p: Promise<unknown>) => void p.catch(() => {}) } },
+        }),
+      } as never)
+    }
+
+    const page = await open(null)
+    if (page.state !== "ready") throw new Error(page.state)
+    const login = new URL(page.login, "https://idp.willy.im")
+    expect(login.searchParams.get("email")).toBe("friend@example.com")
+    expect(login.searchParams.get("next")).toBe(into)
+
+    const friend = await createUser(h.ctx, { email: "friend@example.com" })
+    const answer: unknown = await open(friend).catch((e: unknown) => e)
+    expect((answer as Response).headers.get("location")).toBe(into)
+    expect(await h.ctx.db.select().from(schema.applicationMember)).toHaveLength(1)
   })
 })
