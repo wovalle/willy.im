@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { RESOURCE_TYPE_RE } from "@willyim/idp/schemas"
+import { AppSiteSchema, COLOR_RE, RESOURCE_TYPE_RE } from "@willyim/idp/schemas"
 
 /**
  * App metadata schema. The app's metadata (stored on oauth_client) holds its
@@ -50,6 +50,11 @@ export const appConfigSchema = z.object({
   // Resource TYPES (not to be confused with `resources` above): permission
   // families over instances the app holds. See resourceTypeSchema.
   resource_types: z.array(resourceTypeSchema).default([]).transform(dedupeTypes),
+  // How it looks at the door (components/doorway.tsx). Its icon is a column of
+  // oauth_client, like any client's.
+  color: z.string().regex(COLOR_RE).nullable().default(null),
+  // An app that people know by another name at one of its addresses.
+  sites: z.array(AppSiteSchema).default([]),
 })
 export type AppConfig = z.infer<typeof appConfigSchema>
 
@@ -61,6 +66,8 @@ const EMPTY_CONFIG: AppConfig = {
   permissions: [],
   resources: [],
   resource_types: [],
+  color: null,
+  sites: [],
 }
 
 /**
@@ -101,5 +108,7 @@ export function serializeAppMetadata(meta: AppMetadata) {
     permissions: meta.permissions,
     resources: meta.resources,
     resource_types: meta.resource_types,
+    color: meta.color,
+    sites: meta.sites,
   }
 }

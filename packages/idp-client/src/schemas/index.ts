@@ -66,9 +66,34 @@ export const ResourceInstanceSchema = z.object({
 /** The body an app's resource `list` endpoint must answer with. */
 export const ResourceListSchema = z.object({ resources: z.array(ResourceInstanceSchema) })
 
+/** `#rrggbb`. */
+export const COLOR_RE = /^#[0-9a-f]{6}$/i
+
+const icon = z
+  .string()
+  .regex(/^https:\/\//, "an https URL")
+  .nullable()
+  .describe("Square image, https")
+const color = z
+  .string()
+  .regex(COLOR_RE, "a color like #2447c4")
+  .nullable()
+  .describe("The wall behind the guard at sign-in, `#rrggbb`")
+
+/** What people call an app at one of its addresses, when that isn't its own name. */
+export const AppSiteSchema = z.object({
+  host: z.string().min(1).describe("Host of one of its redirect URIs, e.g. ink.willy.im"),
+  name: z.string().min(1),
+  icon: icon.default(null),
+  color: color.default(null),
+})
+
 export const ApplicationSchema = z.object({
   clientId: z.string(),
   name: z.string().nullable(),
+  icon: z.string().nullable(),
+  color: z.string().nullable(),
+  sites: z.array(AppSiteSchema).describe("Its other names, by address"),
   app: z.string().nullable().describe("Application key; consumer workspace claims are filtered by this"),
   allowSignup: z.boolean().describe("Whether unknown users may sign themselves up"),
   permissions: z.array(z.string()).describe("The app's declared product-permission catalog"),
@@ -137,6 +162,12 @@ export const ApplicationCreatedSchema = z.object({
 /** Partial update of an application. Omitted fields are left alone. */
 export const UpdateApplicationInput = z.object({
   name: z.string().min(1).optional(),
+  icon: icon.optional(),
+  color: color.optional(),
+  sites: z
+    .array(AppSiteSchema)
+    .optional()
+    .describe("Replace its other names, for an app that is something else at another address"),
   redirectUris: z.array(z.string().min(1)).min(1).optional(),
   allowSignup: z.boolean().optional(),
   resources: z

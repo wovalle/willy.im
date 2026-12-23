@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { codeEmail, inviteEmail } from "../app/lib/emails"
+import { codeEmail, inviteEmail, sender } from "../app/lib/emails"
 
 const link = "https://idp.willy.im/login/verify?email=ana%40example.com&code=417302"
 
@@ -13,23 +13,39 @@ describe("emails", () => {
     expect(es.html).toContain("Vence en 10 minutos.")
 
     const en = codeEmail({ lang: "en", app: null, code: "417302", link })
-    expect(en.subject).toBe("417302 is your code to sign in to Guachi")
-    expect(en.html).toContain("Sign in to Guachi</a>")
+    expect(en.subject).toBe("417302 is your code")
+    expect(en.html).toContain("Enter</a>")
   })
 
   it("the invitation says it in both", () => {
-    const { subject, html } = inviteEmail({ app: "Ink", link: "https://idp.willy.im/invite/accept?token=t" })
+    const { subject, html } = inviteEmail({
+      app: "Ink",
+      invitedBy: "Marta",
+      link: "https://idp.willy.im/invite/accept?token=t",
+    })
     expect(subject).toBe("Te invitaron a Ink / You're invited to Ink")
-    expect(html).toContain("Te invitaron a Ink.")
-    expect(html).toContain("invited to Ink. Sign in with your Guachi account.")
+    expect(html).toContain("Marta te invitó a Ink y ya estás en la lista.")
+    expect(html).toContain("Marta invited you to Ink, and you&#39;re on the list.")
     expect(html).toContain('href="https://idp.willy.im/invite/accept?token=t"')
+  })
+
+  it("an invitation from nobody in particular says so", () => {
+    const { html } = inviteEmail({ app: "Ink", invitedBy: null, link })
+    expect(html).toContain("Te invitaron a Ink y ya")
+    expect(html).toContain("You&#39;re invited to Ink, and")
+  })
+
+  it("come from the app, whose name can't change the address", () => {
+    expect(sender("Guachi <noreply@emails.test>", "Ink")).toBe('"Ink" <noreply@emails.test>')
+    expect(sender("Guachi <noreply@emails.test>", null)).toBe("Guachi <noreply@emails.test>")
+    expect(sender("noreply@emails.test", 'A" <a@evil.test>\r\nBcc: b')).toBe('"A a@evil.testBcc: b" <noreply@emails.test>')
   })
 
   it("a name or a link can't add markup", () => {
     const app = `<img src=x onerror="alert(1)">`
     for (const { html } of [
       codeEmail({ lang: "en", app, code: "417302", link: `${link}&x="><b>` }),
-      inviteEmail({ app, link: `${link}&x="><b>` }),
+      inviteEmail({ app, invitedBy: app, link: `${link}&x="><b>` }),
     ]) {
       expect(html).not.toContain("<img")
       expect(html).not.toContain("<b>")
