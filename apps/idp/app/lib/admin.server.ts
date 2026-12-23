@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm"
 
 import * as schema from "../db/schema"
+import { clientDisplayName } from "./client-display"
 import { parseAppMetadata, type ResourceTypeDecl, unwrapJson as unwrap } from "./metadata"
 import type { AppCatalog } from "./scopes.server"
 import type { BaseServiceContext } from "./services"
@@ -79,6 +80,12 @@ export async function getApplicationByApp(
 ): Promise<ApplicationSummary | null> {
   const all = await listApplications(ctx)
   return all.find((a) => a.app === app) ?? null
+}
+
+/** What people call the application behind `clientId`; null for a client that isn't one of ours. */
+export async function applicationName(ctx: BaseServiceContext, clientId: string | null): Promise<string | null> {
+  const application = clientId ? await getApplication(ctx, clientId) : null
+  return application?.app ? clientDisplayName(application) : null
 }
 
 /** The two halves of an app's product catalog, as the scope checks read them. */

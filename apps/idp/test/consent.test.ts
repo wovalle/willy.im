@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { createRoutesStub } from "react-router"
 
 import * as consent from "../app/routes/consent"
 import * as inviteAccept from "../app/routes/invite.accept"
 import * as schema from "../app/db/schema"
 import type { AuthService } from "../app/lib/auth.server"
 import { clientDisplayName } from "../app/lib/client-display"
+import { openedApps } from "../app/lib/consent.server"
 import { createApplication, createUser } from "./helpers/fixtures"
 import { createTestHarness, routerContext, type TestHarness } from "./helpers/harness"
 
@@ -37,17 +39,24 @@ describe("consent screen", () => {
   }
 
   /** Runs the loader on a consent URL as the plugin builds it, and renders the page with its data. */
-  const render = async (query: Record<string, string>) => {
+  const render = async (query: Record<string, string>, headers: Record<string, string> = {}) => {
     const url = `https://idp.willy.im/consent?${new URLSearchParams({ scope: "openid profile email", ...query })}`
     const loaderData = await consent.loader({
-      request: new Request(url),
-      context: routerContext(h.ctx),
+      request: new Request(url, { headers }),
+      context: routerContext({ ...h.ctx, services: { auth: signedInAs(ANA) } }),
     } as never)
-    const html = renderToStaticMarkup(
-      createElement(consent.default, { loaderData } as unknown as Parameters<typeof consent.default>[0]),
-    )
-    return { loaderData, html }
+    const Page = () =>
+      createElement(consent.default, { loaderData } as unknown as Parameters<typeof consent.default>[0])
+    const Stub = createRoutesStub([{ path: "/consent", Component: Page }])
+    const html = renderToStaticMarkup(createElement(Stub, { initialEntries: ["/consent"] }))
+    return { loaderData, html, text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") }
   }
+
+  const ANA = { id: "user_ana", name: "Ana Pérez", email: "ana@example.com" }
+  const signedInAs = (user: typeof ANA | null) =>
+    ({
+      api: { getSession: async () => (user ? { user, session: { impersonatedBy: null } } : null) },
+    }) as unknown as AuthService
 
   it("shows the registered name and not the client_id", async () => {
     const clientId = await seedClient({
@@ -62,8 +71,10 @@ describe("consent screen", () => {
     expect(loaderData.client).toEqual({ name: "Acme Invoices", host: "invoices.acme.test", icon: null })
     expect(html).toContain("Acme Invoices")
     expect(html).toContain("invoices.acme.test")
-    expect(html).toContain("See your email address")
-    expect(html).not.toContain(clientId)
+    expect(html).toContain("Your email")
+    expect(html).toContain("ana@example.com")
+    expect(html).toContain("You&#x27;ll go back to invoices.acme.test")
+    expect(html.replace(/<[^>]*>/g, " ")).not.toContain(clientId)
   })
 
   it("names a nameless client (dynamic registration, e.g. claude.ai) by its host", async () => {
@@ -73,13 +84,67 @@ describe("consent screen", () => {
     expect(loaderData.client.name).toBe("claude.ai")
     expect(loaderData.client.host).toBeNull()
     expect(html).toContain("claude.ai")
-    expect(html).not.toContain(clientId)
+    expect(html.replace(/<[^>]*>/g, " ")).not.toContain(clientId)
+  })
+
+  it("says that Claude can act as the person in the app it asks for, in their language", async () => {
+    await createApplication(h.ctx, { app: "bender", name: "Bender" })
+    const [row] = await h.ctx.db.select().from(schema.oauthClient)
+    await h.ctx.db.update(schema.oauthClient).set({
+      metadata: { ...(row!.metadata as object), resources: ["https://bender.test/mcp"] },
+    })
+    const clientId = await seedClient({ name: "Claude", redirectUris: ["https://claude.ai/api/mcp/auth_callback"] })
+    const request = {
+      client_id: clientId,
+      resource: "https://bender.test/mcp",
+      scope: "openid profile email offline_access",
+    }
+
+    const es = await render(request, { "accept-language": "es-DO" })
+    expect(es.text).toContain("Claude quiere conectarse a Bender")
+    expect(es.text).toContain("Lo pide claude.ai")
+    expect(es.text).toContain("Podrá usar Bender como si fueras tú")
+    expect(es.text).toContain("también cuando no estés")
+    expect(es.text).toContain("También va a saber tu nombre y tu correo.")
+    expect(es.text).toContain("ana@example.com")
+    expect(es.text).toContain("Conectar Claude")
+
+    const en = await render({ ...request, scope: "openid" })
+    expect(en.text).toContain("It can use Bender as you")
+    expect(en.text).not.toContain("when you&#x27;re away")
+    expect(en.text).not.toContain("It will also know")
+  })
+
+  it("says so when the client runs on the person's own computer", async () => {
+    const clientId = await seedClient({ name: "Claude Code", redirectUris: ["http://localhost:53211/callback"] })
+    const { text } = await render({ client_id: clientId, resource: "http://localhost:5173/auth" })
+    expect(text).toContain("Claude Code wants to connect to Guachi")
+    expect(text).toContain("Requested by an app on this computer")
+  })
+
+  it("lets another account answer the same request, and asks who is there first", async () => {
+    const clientId = await seedClient({ name: "Acme", redirectUris: ["https://acme.test/cb"] })
+    const { loaderData } = await render({ client_id: clientId, sig: "s" })
+    const login = new URL(loaderData.login, "https://idp.willy.im")
+    expect([login.pathname, login.searchParams.get("client_id"), login.searchParams.get("sig")]).toEqual([
+      "/login",
+      clientId,
+      "s",
+    ])
+
+    const nobody: unknown = await consent
+      .loader({
+        request: new Request(`https://idp.willy.im/consent?client_id=${clientId}&sig=s`),
+        context: routerContext({ ...h.ctx, services: { auth: signedInAs(null) } }),
+      } as never)
+      .catch((e: unknown) => e)
+    expect((nobody as Response).headers.get("location")).toBe(`/login?client_id=${clientId}&sig=s`)
   })
 
   it("never echoes an unknown client_id back", async () => {
     const { loaderData, html } = await render({ client_id: "11111111-2222-3333-4444-555555555555" })
     expect(loaderData.client).toEqual({ name: "An application", host: null, icon: null })
-    expect(html).not.toContain("11111111-2222-3333-4444-555555555555")
+    expect(html.replace(/<[^>]*>/g, " ")).not.toContain("11111111-2222-3333-4444-555555555555")
   })
 
   it("shows an https icon, and drops any other", async () => {
@@ -102,6 +167,31 @@ describe("consent screen", () => {
     const clientId = await seedClient({ name: "Acme", redirectUris: ["https://acme.test/cb"] })
     const { loaderData } = await render({ client_id: clientId, redirect_uri: "https://evil.test/cb" })
     expect(loaderData.client.host).toBe("acme.test")
+  })
+})
+
+describe("consent for an app, and for Claude", () => {
+  let h: TestHarness
+  beforeEach(() => {
+    h = createTestHarness()
+  })
+  afterEach(() => h.close())
+
+  it("knows which apps a request opens up: the owners of its resources", async () => {
+    const bender = await createApplication(h.ctx, { app: "bender", name: "Bender" })
+    const [row] = await h.ctx.db.select().from(schema.oauthClient)
+    await h.ctx.db.update(schema.oauthClient).set({
+      metadata: { ...(row!.metadata as object), resources: ["https://bender.test/mcp"] },
+    })
+    const opens = (clientId: string | null, ...resources: string[]) => openedApps(h.ctx, clientId, resources)
+
+    expect(await opens("claude", "https://bender.test/mcp")).toEqual(["Bender"])
+    // Its own resource, nothing new.
+    expect(await opens(bender.clientId, "https://bender.test/mcp")).toEqual([])
+    // Guachi's own API, and one nobody declared.
+    expect(await opens("claude", "http://localhost:5173/auth")).toEqual(["Guachi"])
+    expect(await opens("claude", "https://unknown.test/mcp")).toEqual(["unknown.test"])
+    expect(await opens("claude")).toEqual([])
   })
 })
 

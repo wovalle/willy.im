@@ -11,12 +11,15 @@ import { oauthProvider } from "@better-auth/oauth-provider"
 import { Resend } from "resend"
 
 import * as schema from "../db/schema"
+import { applicationName } from "./admin.server"
 import { BRAND } from "./brand"
 import { accessTokenClaimsFor, customClaimsFor, pictureClaimFor } from "./claims.server"
 import { hashClientSecret } from "./client-secret.server"
+import { codeEmail } from "./emails"
 import { reportError } from "./error-reporting.server"
 import { googleConfigured, validateGoogleUser } from "./google.server"
 import { linkVerifiedIdentity } from "./identities.server"
+import { langOf } from "./lang"
 import { claimInvitationsForUser } from "./members.server"
 import { nameStep } from "./name-step"
 import { LOGIN_QUERY_HEADER, signInLinkQuery } from "./oauth-query"
@@ -28,24 +31,6 @@ import {
   clientIdFromSignInRequest,
   decideSignup,
 } from "./signup.server"
-
-/**
- * Builds the sign-in email. Contains both the 6-digit code (type it) and a
- * sign-in link that carries the code (click it) — one email, both UX paths.
- */
-function renderOtpEmail(link: string, otp: string) {
-  return {
-    subject: `${otp} is your ${BRAND} sign-in code`,
-    html: `<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#0a0a0a;">
-      <p>El ${BRAND} has your sign-in code:</p>
-      <p style="font-size:1.75rem;font-weight:700;letter-spacing:0.25em;margin:0.5rem 0;">${otp}</p>
-      <p>Or skip the typing:</p>
-      <p><a href="${link.replaceAll("&", "&amp;")}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">Sign in with ${BRAND}</a></p>
-      <p style="color:#666;font-size:14px;">This code expires in 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it.</p>
-    </body></html>`,
-  }
-}
-
 
 /**
  * Builds the auth service for one request. `requestUrl` makes the IdP
@@ -324,10 +309,17 @@ export function createAuthService(
           // Only ever a query on our own page, which checks it like /login does.
           const pageQuery = ctx?.headers?.get(LOGIN_QUERY_HEADER)
           const link = `${url.origin}/login/verify?${signInLinkQuery({ email, code: otp, pageQuery })}`
-          const { subject, html } = renderOtpEmail(link, otp)
+          const { subject, html } = codeEmail({
+            lang: ctx?.headers ? langOf({ headers: ctx.headers }) : "en",
+            // Only our own applications: a client names itself when it registers,
+            // and this email reaches whoever is typed on the page.
+            app: await applicationName(context, new URLSearchParams(pageQuery ?? "").get("client_id")),
+            code: otp,
+            link,
+          })
 
           if (!isProd || !env.RESEND_TOKEN) {
-            context.logger.info(`[auth] OTP for ${email}: ${otp}`)
+            context.logger.info(`[auth] OTP for ${email}: ${subject}`)
             context.logger.info(`[auth] sign-in link: ${link}`)
             return
           }

@@ -160,6 +160,29 @@ describe("the sign-in link in the code email", () => {
     expect([...(await emailedLink(new URL("/login", ORIGIN))).searchParams.keys()]).toEqual(["email", "code"])
   })
 
+  it("names one of our apps, and never a client that named itself", async () => {
+    const send = (pageQuery: string) =>
+      post("/auth/email-otp/send-verification-otp", { email: "ana@example.com", type: "sign-in" }, {
+        [LOGIN_QUERY_HEADER]: pageQuery,
+        "accept-language": "es-DO",
+      })
+    const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink" })
+    expect((await send(`?client_id=${clientId}`)).status).toBe(200)
+    await h.ctx.db.insert(schema.oauthClient).values({
+      id: "oc_dcr",
+      clientId: "dcr",
+      name: "You won, call 555-0100",
+      redirectUris: ["https://evil.test/cb"],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    expect((await send("?client_id=dcr")).status).toBe(200)
+
+    const subjects = h.logs.filter((l) => l.message.startsWith("[auth] OTP for ")).map((l) => l.message)
+    expect(subjects[0]).toMatch(/: \d{6} es tu código para entrar a Ink$/)
+    expect(subjects[1]).toMatch(/: \d{6} es tu código para entrar a Guachi$/)
+  })
+
   it("never lets the page's query stand in for the address or the code, or grow without end", () => {
     const query = (pageQuery: string) => signInLinkQuery({ email: "a@b.test", code: "123456", pageQuery })
     expect(query("?email=evil@x.test&code=000000&next=/x")).toBe("email=a%40b.test&code=123456&next=%2Fx")

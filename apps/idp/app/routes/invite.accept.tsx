@@ -2,17 +2,21 @@ import { Link, redirect } from "react-router"
 
 import type { Route } from "./+types/invite.accept"
 import { getApplicationByApp } from "~/lib/admin.server"
-import { BRAND, pageTitle } from "~/lib/brand"
-import { clientDisplayName } from "~/lib/client-display"
+import { pageTitle } from "~/lib/brand"
+import { consentClient } from "~/lib/consent.server"
+import { langOf } from "~/lib/lang"
+import { loginCopy } from "~/lib/login-copy"
 import { claimInvitationsForUser, getInvitationByToken } from "~/lib/members.server"
 import { trackServerEvent } from "~/lib/luchy.server"
 import { wayBack } from "~/lib/way-back.server"
+import { AppTiles } from "~/components/app-tiles"
+import { LanguageSwitch } from "~/components/language-switch"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
 
-export function meta() {
-  return pageTitle("Accept invitation")
+export function meta({ loaderData }: Route.MetaArgs) {
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].inviteTitle)
 }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
@@ -20,8 +24,9 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   const token = new URL(request.url).searchParams.get("token") ?? ""
   const invite = token ? await getInvitationByToken(context, token) : null
 
-  if (!invite) return { state: "invalid" as const }
-  if (invite.expiresAt.getTime() < Date.now()) return { state: "expired" as const }
+  const lang = langOf(request)
+  if (!invite) return { lang, state: "invalid" as const }
+  if (invite.expiresAt.getTime() < Date.now()) return { lang, state: "expired" as const }
 
   const session = await context.services.auth.api.getSession({ headers: request.headers })
   const application = await getApplicationByApp(context, invite.applicationId)
@@ -48,10 +53,12 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     throw redirect(next)
   }
 
+  const client = application ? await consentClient(context, application.clientId, null) : null
   return {
+    lang,
     state: "ready" as const,
-    app: application ? clientDisplayName(application) : invite.applicationId,
-    role: invite.role,
+    app: client?.name ?? invite.applicationId,
+    icon: client?.icon ?? null,
     email: invite.email,
     signedInAs: session?.user.email ?? null,
     // Signing in claims the invitation (auth.server.ts), so this page is done by then.
@@ -60,52 +67,54 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
 }
 
 export default function InviteAccept({ loaderData }: Route.ComponentProps) {
+  const { lang } = loaderData
+  const t = loginCopy[lang]
   return (
-    <main id="main" className="mx-auto flex min-h-svh max-w-md items-center justify-center p-6">
-      <Card className="w-full">
+    <main id="main" lang={lang} className="flex min-h-svh flex-col items-center justify-center gap-2 p-6">
+      <Card className="w-full max-w-sm">
         {loaderData.state === "ready" ? (
           <>
             <CardHeader>
-              <CardTitle>You've been invited to {loaderData.app}</CardTitle>
+              <AppTiles app={{ name: loaderData.app, icon: loaderData.icon }} />
+              <CardTitle render={<h1 />} className="text-xl">
+                {t.inviteHeading(loaderData.app)}
+              </CardTitle>
               <CardDescription>
-                Join <strong>{loaderData.app}</strong> as <strong>{loaderData.role}</strong> with your {BRAND}{" "}
-                account, {loaderData.email}.
+                {loaderData.signedInAs ? `${t.inviteOther(loaderData.signedInAs)} ` : null}
+                {t.inviteIntro(loaderData.email)}
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {loaderData.signedInAs ? (
-                <p className="text-muted-foreground text-sm">
-                  You're signed in as {loaderData.signedInAs}. Sign in as {loaderData.email} to
-                  accept this invitation.
-                </p>
-              ) : null}
+            <CardContent>
               <Button
-                render={
-                  <Link to={loaderData.login}>
-                    Accept &amp; sign in
-                  </Link>
-                }
+                className="h-11 w-full text-base"
+                nativeButton={false}
+                render={<Link to={loaderData.login}>{t.inviteAccept}</Link>}
               />
             </CardContent>
           </>
         ) : (
           <>
             <CardHeader>
-              <CardTitle>
-                {loaderData.state === "expired" ? "Invitation expired" : "Invalid invitation"}
+              <AppTiles app={null} />
+              <CardTitle render={<h1 />} className="text-xl">
+                {loaderData.state === "expired" ? t.inviteExpired : t.inviteInvalid}
               </CardTitle>
               <CardDescription>
-                {loaderData.state === "expired"
-                  ? "This invitation has expired. Ask an admin to send a new one."
-                  : "This invitation link is invalid or has already been used."}
+                {loaderData.state === "expired" ? t.inviteExpiredText : t.inviteInvalidText}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" render={<Link to="/login">Go to sign in</Link>} />
+              <Button
+                variant="outline"
+                className="h-11 w-full text-base"
+                nativeButton={false}
+                render={<Link to="/login">{t.signIn}</Link>}
+              />
             </CardContent>
           </>
         )}
       </Card>
+      <LanguageSwitch lang={lang} />
     </main>
   )
 }

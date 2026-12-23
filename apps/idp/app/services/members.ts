@@ -138,7 +138,7 @@ export const members = declareService((ctx) => {
             target: [schema.applicationInvitation.applicationId, schema.applicationInvitation.email],
             set: { role: input.role, permissions, productPermissions, token, expiresAt },
           })
-        await sendInviteEmail(ctx, { origin: ctx.origin, email, token, app: ctx.app, role: input.role })
+        await sendInviteEmail(ctx, { origin: ctx.origin, email, token, app: ctx.app })
         await ctx.audit.record({
           table: "application_invitation",
           operation: "invite",
@@ -292,7 +292,6 @@ export const invitations = declareService((ctx) => {
           email: inv.email,
           token: inv.token,
           app: inv.applicationId,
-          role: inv.role,
         })
         return { ok: true as const }
       },
