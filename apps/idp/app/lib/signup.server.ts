@@ -38,6 +38,9 @@ export type SignupDecision =
   | { allowed: true; reason: "no-app-context" | "open-signup" | "invited" | "existing-member" }
   | { allowed: false; app: string }
 
+/** The code that refusal carries, so an OAuth callback can hand it to /login. */
+export const SIGNUP_NOT_ALLOWED = "signup_not_allowed"
+
 /** The message an unknown email sees on an invite-only app. */
 export const SIGNUP_NOT_ALLOWED_MESSAGE =
   "This app is invite-only. Ask an administrator to invite your email address, then try again."
@@ -47,14 +50,24 @@ export const SIGNUP_NOT_ALLOWED_MESSAGE =
  *
  * The oauth-provider client plugin replays the signed authorization query on the
  * sign-in request as an `oauth_query` body field; that is the authoritative
- * source. We also accept a plain `client_id` on the body or the request URL so
- * the gate holds for non-browser callers.
+ * source. Coming back from Google there is no such body: the plugin kept the
+ * verified query in the OAuth state it stored before leaving, and
+ * `oauthContext` is that state's `serverContext`, which a client can't write.
+ * We also accept a plain `client_id` on the body or the request URL so the gate
+ * holds for non-browser callers.
  */
 export function clientIdFromSignInRequest(input: {
   body?: unknown
   query?: unknown
   url?: string | null
+  oauthContext?: Record<string, unknown> | null
 }): string | null {
+  const resumed = input.oauthContext?.query
+  if (typeof resumed === "string") {
+    const clientId = new URLSearchParams(resumed).get("client_id")
+    if (clientId) return clientId
+  }
+
   const body = (input.body ?? {}) as Record<string, unknown>
 
   const oauthQuery = body.oauth_query
@@ -103,6 +116,23 @@ async function hasExistingMembership(ctx: BaseServiceContext, app: string, email
   return !!member
 }
 
+/** The app `clientId` signs in to and whether anyone may join it; null when there is no app to gate on. */
+export async function signupPolicy(
+  ctx: BaseServiceContext,
+  clientId: string | null,
+): Promise<{ app: string; open: boolean } | null> {
+  if (!clientId) return null
+  const [client] = await ctx.db
+    .select({ metadata: schema.oauthClient.metadata })
+    .from(schema.oauthClient)
+    .where(eq(schema.oauthClient.clientId, clientId))
+    .limit(1)
+  // An unrecognized client_id never reaches a real authorization.
+  if (!client) return null
+  const meta = parseAppMetadata(client.metadata)
+  return meta.app ? { app: meta.app, open: meta.allow_signup } : null
+}
+
 /**
  * May `email` get a brand-new willy.im account while signing in to the app that
  * owns `clientId`? See the semantics note at the top of this file.
@@ -111,25 +141,14 @@ export async function decideSignup(
   ctx: BaseServiceContext,
   input: { clientId: string | null; email: string },
 ): Promise<SignupDecision> {
-  if (!input.clientId) return { allowed: true, reason: "no-app-context" }
-
-  const [client] = await ctx.db
-    .select({ metadata: schema.oauthClient.metadata })
-    .from(schema.oauthClient)
-    .where(eq(schema.oauthClient.clientId, input.clientId))
-    .limit(1)
-  // An unrecognized client_id never reaches a real authorization, so there is no
-  // app to gate on.
-  if (!client) return { allowed: true, reason: "no-app-context" }
-
-  const meta = parseAppMetadata(client.metadata)
-  if (!meta.app) return { allowed: true, reason: "no-app-context" }
-  if (meta.allow_signup) return { allowed: true, reason: "open-signup" }
+  const policy = await signupPolicy(ctx, input.clientId)
+  if (!policy) return { allowed: true, reason: "no-app-context" }
+  if (policy.open) return { allowed: true, reason: "open-signup" }
 
   const email = normalizeEmail(input.email)
-  if (await hasPendingInvitation(ctx, meta.app, email)) return { allowed: true, reason: "invited" }
-  if (await hasExistingMembership(ctx, meta.app, email))
+  if (await hasPendingInvitation(ctx, policy.app, email)) return { allowed: true, reason: "invited" }
+  if (await hasExistingMembership(ctx, policy.app, email))
     return { allowed: true, reason: "existing-member" }
 
-  return { allowed: false, app: meta.app }
+  return { allowed: false, app: policy.app }
 }

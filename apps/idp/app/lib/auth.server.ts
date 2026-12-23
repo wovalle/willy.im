@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm"
 import { betterAuth } from "better-auth"
-import { APIError, isAPIError } from "better-auth/api"
+import { APIError, getOAuthState, isAPIError } from "better-auth/api"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import { admin } from "better-auth/plugins/admin"
 import { emailOTP } from "better-auth/plugins/email-otp"
@@ -15,12 +15,14 @@ import { BRAND } from "./brand"
 import { accessTokenClaimsFor, customClaimsFor, pictureClaimFor } from "./claims.server"
 import { hashClientSecret } from "./client-secret.server"
 import { reportError } from "./error-reporting.server"
+import { googleConfigured, validateGoogleUser } from "./google.server"
 import { linkVerifiedIdentity } from "./identities.server"
 import { claimInvitationsForUser } from "./members.server"
 import { nameStep } from "./name-step"
 import type { BaseServiceContext } from "./services"
 import { sessionControl } from "./session-control.server"
 import {
+  SIGNUP_NOT_ALLOWED,
   SIGNUP_NOT_ALLOWED_MESSAGE,
   clientIdFromSignInRequest,
   decideSignup,
@@ -154,6 +156,9 @@ export function createAuthService(
     // OTP, expired code), not failures. Setting it replaces Better Auth's own
     // "ERROR [Better Auth]" line, hence the log below.
     onAPIError: {
+      // Where an OAuth failure lands when it has no page of its own to go back
+      // to: a sign-in that works, instead of Better Auth's stock error page.
+      errorURL: `${url.origin}/login`,
       onError: (error) => {
         if (isAPIError(error) && error.statusCode < 500) return
         context.logger.error("auth.api.error", {
@@ -163,6 +168,7 @@ export function createAuthService(
         reportError(error, "better-auth")
       },
     },
+    user: { validateUserInfo: validateGoogleUser },
     databaseHooks: {
       // The `allow_signup` gate. This is the only place a willy.im account comes
       // into existence, so it is the only place the per-app open-signup flag can
@@ -175,11 +181,12 @@ export function createAuthService(
               body: endpoint?.body,
               query: endpoint?.query,
               url: endpoint?.request?.url,
+              oauthContext: (await getOAuthState())?.serverContext,
             })
             const decision = await decideSignup(context, { clientId, email: user.email })
             if (!decision.allowed) {
               context.logger.warn("signup.rejected", { app: decision.app, email: user.email })
-              throw new APIError("FORBIDDEN", { message: SIGNUP_NOT_ALLOWED_MESSAGE })
+              throw new APIError("FORBIDDEN", { code: SIGNUP_NOT_ALLOWED, message: SIGNUP_NOT_ALLOWED_MESSAGE })
             }
           },
         },
@@ -271,12 +278,17 @@ export function createAuthService(
         },
       },
     },
-    // Discord, and only for LINKING. `disableImplicitSignUp` is the load-bearing
-    // option: without it, "Login with Discord" would mint a willy.im account for
-    // any Discord user who found the endpoint, straight past the `allow_signup`
-    // gate in the user.create hook above — that gate reads a clientId off a
-    // sign-in request and an OAuth callback carries none. With it, Discord can
-    // only ever attach to an account that already exists.
+    // Google signs people in and up: a new account goes through the
+    // `allow_signup` gate above like any other, and an existing one is matched
+    // by email only when Google runs that mailbox (google.server.ts).
+    // `select_account` because browsers hold several Google accounts, and the
+    // wrong one means a second account here.
+    //
+    // Discord, and only for LINKING. `disableSignUp` is the load-bearing option:
+    // without it, "Login with Discord" would mint a willy.im account for any
+    // Discord user who found the endpoint, with an email Discord may not have
+    // verified. With it, Discord can only ever attach to an account that already
+    // exists.
     //
     // Better Auth always requests `identify email` for Discord; `identify` here
     // just restates it. We use the snowflake and nothing else. The email is
@@ -286,16 +298,23 @@ export function createAuthService(
     //
     // Absent config ⇒ no provider. /link/discord renders the reason instead of
     // Better Auth 500ing on a missing secret.
-    socialProviders: discordConfigured
-      ? {
-          discord: {
-            clientId: env.DISCORD_CLIENT_ID!,
-            clientSecret: env.DISCORD_CLIENT_SECRET!,
-            scope: ["identify"],
-            disableImplicitSignUp: true,
-          },
-        }
-      : undefined,
+    socialProviders: {
+      ...(googleConfigured(env) && {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID!,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          prompt: "select_account",
+        },
+      }),
+      ...(discordConfigured && {
+        discord: {
+          clientId: env.DISCORD_CLIENT_ID!,
+          clientSecret: env.DISCORD_CLIENT_SECRET!,
+          scope: ["identify"],
+          disableSignUp: true,
+        },
+      }),
+    },
     plugins: [
       emailOTP({
         otpLength: 6,

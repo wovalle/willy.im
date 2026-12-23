@@ -9,8 +9,8 @@ import { rateLimit, type Limiter } from "@willyim/kit"
  *
  *   - SIGN_IN_EMAIL_LIMIT: codes sent to one address. A person asks for one,
  *     maybe a resend; a loop aimed at someone's inbox is refused.
- *   - SIGN_IN_IP_LIMIT: sends and verifies from one connecting IP, 30 a
- *     minute: a whole office behind one address signing in at nine still
+ *   - SIGN_IN_IP_LIMIT: sends, verifies and trips to Google from one connecting
+ *     IP, 30 a minute: a whole office behind one address signing in at nine still
  *     fits, a script guessing codes doesn't (each code dies after 3 guesses).
  *
  * The worker runs this for every host, so vanity domains are covered too.
@@ -23,8 +23,9 @@ export type SignInLimiters = {
 
 /** Better Auth endpoints that send a code; the body names the address. */
 const SENDS = new Set(["/auth/email-otp/send-verification-otp"])
-/** Better Auth endpoints that check a code. */
-const VERIFIES = new Set([
+/** Better Auth endpoints that check a code, or leave for Google (a row in D1 each time). */
+const ATTEMPTS = new Set([
+  "/auth/sign-in/social",
   "/auth/sign-in/email-otp",
   "/auth/email-otp/check-verification-otp",
   "/auth/email-otp/verify-email",
@@ -38,7 +39,7 @@ export async function signInRateLimited(
   if (request.method !== "POST") return null
   const path = new URL(request.url).pathname
   const sends = SENDS.has(path)
-  if (!sends && !VERIFIES.has(path)) return null
+  if (!sends && !ATTEMPTS.has(path)) return null
 
   if (limiters.SIGN_IN_IP_LIMIT) {
     const ip = request.headers.get("cf-connecting-ip") ?? "unknown"

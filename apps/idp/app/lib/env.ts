@@ -36,6 +36,11 @@ const appEnvSchema = z.object({
   DISCORD_CLIENT_ID: z.string().optional(),
   DISCORD_CLIENT_SECRET: z.string().optional(),
 
+  // "Continue with Google" on /login and "Connect Google" on /account. Both are
+  // Worker secrets. Without the two of them Google is off and neither shows.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+
   // GlitchTip (bugs.romo.fyi, project `idp`) DSN — a Worker secret. Unset or
   // empty ⇒ nothing is reported (local dev, tests). See error-reporting.server.ts.
   GLITCHTIP_DSN: z.string().optional(),

@@ -29,6 +29,16 @@ describe("clientIdFromSignInRequest", () => {
     expect(clientIdFromSignInRequest({ query: { client_id: "client_acme" } })).toBe("client_acme")
   })
 
+  it("reads the request kept in the OAuth state on the way back from Google, over anything on the callback", () => {
+    expect(
+      clientIdFromSignInRequest({
+        oauthContext: { query: "client_id=client_acme&scope=openid" },
+        query: { code: "x", state: "y", client_id: "client_other" },
+      }),
+    ).toBe("client_acme")
+    expect(clientIdFromSignInRequest({ oauthContext: null, query: { code: "x" } })).toBeNull()
+  })
+
   it("falls back to the request URL", () => {
     expect(
       clientIdFromSignInRequest({ url: "https://idp.willy.im/auth/sign-in?client_id=client_acme" }),
