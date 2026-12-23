@@ -55,8 +55,7 @@ export const clients = declareService((ctx) => {
           lastUsedAt: usedBy.get(c.clientId)?.toISOString() ?? null,
           createdAt: c.createdAt.toISOString(),
         }))
-        const seen = (c: (typeof clients)[number]) => c.lastUsedAt ?? c.createdAt
-        return { clients: clients.sort((a, b) => seen(b).localeCompare(seen(a))) }
+        return { clients: clients.sort((a, b) => (b.lastUsedAt ?? "").localeCompare(a.lastUsedAt ?? "")) }
       },
     ),
 
