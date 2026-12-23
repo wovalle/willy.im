@@ -441,6 +441,8 @@ export function createAuthService(
   })
 }
 
-export type AuthService = ReturnType<typeof createAuthService>
+// An interface, so types that mention it name it: written out at each use, it is
+// more than the compiler will emit (TS7056).
+export interface AuthService extends ReturnType<typeof createAuthService> {}
 export type User = AuthService["$Infer"]["Session"]["user"]
 export type Session = AuthService["$Infer"]["Session"]["session"]

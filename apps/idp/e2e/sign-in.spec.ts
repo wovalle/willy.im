@@ -141,7 +141,8 @@ test("the console, with what people connected apart from the apps", async ({ pag
 
   await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
   const connected = page.getByRole("region", { name: "Connected by people" })
-  await expect(connected.getByRole("row")).toHaveCount(4)
-  await expect(connected.getByRole("row", { name: "Claude Code" })).toContainText("claude.ai")
+  // People, then connections that still work.
+  await expect(connected.getByRole("row", { name: /^Claude claude\.ai 2 3 / })).toBeVisible()
+  await expect(connected.getByRole("row", { name: /^Claude Code claude\.ai 1 1 / })).toBeVisible()
   await shot(page, "applications")
 })
