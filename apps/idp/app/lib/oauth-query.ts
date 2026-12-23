@@ -63,6 +63,17 @@ export function withoutSignedQuery(search: string | URLSearchParams, next?: stri
   return query ? `?${query}` : ""
 }
 
+/**
+ * The client a sign-in page's query leads to: the one asking, or the app that
+ * `next` goes into (/continue), for someone whose request is gone or never was.
+ */
+export function destination(search: string | URLSearchParams): { clientId: string | null; redirectUri: string | null } {
+  const params = new URLSearchParams(search)
+  const [path, query] = (params.get("next") ?? "").split("?")
+  const from = params.has("sig") || path !== "/continue" ? params : new URLSearchParams(query)
+  return { clientId: from.get("client_id"), redirectUri: from.get("redirect_uri") }
+}
+
 /** `href` without what a failed OAuth callback appended to it. */
 export function withoutCallbackError(href: string): string {
   const url = new URL(href)

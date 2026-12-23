@@ -5,7 +5,7 @@ import { generateToken, hashToken } from "../../app/lib/api-keys.server"
 import type { AuthService } from "../../app/lib/auth.server"
 import { app } from "../../app/kit.server"
 import { principalFrom, type IdpPrincipal } from "../../app/lib/caller.server"
-import type { ResourceTypeDecl } from "../../app/lib/metadata"
+import type { AppConfig, ResourceTypeDecl } from "../../app/lib/metadata"
 import type { AppPermission } from "../../app/lib/permissions"
 import {
   ResourceListError,
@@ -53,6 +53,9 @@ export async function createApplication(
     /** Resource types the app declares — the families `<type>:<id>` grants compose under. */
     resourceTypes?: ResourceTypeDecl[]
     redirectUris?: string[]
+    color?: string
+    /** Its other names, by address. */
+    sites?: AppConfig["sites"]
   },
 ) {
   const clientId = `client_${input.app}_${uniq()}`
@@ -66,6 +69,8 @@ export async function createApplication(
       allow_signup: input.allowSignup ?? false,
       permissions: input.permissions ?? [],
       resource_types: input.resourceTypes ?? [],
+      color: input.color ?? null,
+      sites: input.sites ?? [],
     },
     createdAt: new Date(),
     updatedAt: new Date(),

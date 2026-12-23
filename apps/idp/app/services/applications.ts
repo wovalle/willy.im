@@ -29,6 +29,8 @@ const metadataOf = (a: ApplicationSummary): AppMetadata => ({
   permissions: a.permissions,
   resources: a.resources,
   resource_types: a.resourceTypes,
+  color: a.color,
+  sites: a.sites,
 })
 
 /** The app's registration; a 404 when its client is gone. */
@@ -207,9 +209,9 @@ export const applications = declareService((ctx) => {
 
     update: method(
       {
-        summary: "Update the app's name, redirect URIs, open signup, protected resources or back-channel logout URI",
+        summary: "Update the app's name, icon, color, redirect URIs, open signup, protected resources or back-channel logout URI",
         description:
-          "Omitted fields are left alone. `resources` are the app's protected resource URIs (its MCP server…), the valid `resource` audiences of its access tokens: absolute https, no fragment (422 otherwise). `backchannelLogoutUri` is where the IdP POSTs OIDC back-channel logout tokens when someone's access to the app ends (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment; null removes it.",
+          "Omitted fields are left alone. `icon` and `color` are what people see at sign-in; `sites` is for an app with another name at another address. `resources` are the app's protected resource URIs (its MCP server…), the valid `resource` audiences of its access tokens: absolute https, no fragment (422 otherwise). `backchannelLogoutUri` is where the IdP POSTs OIDC back-channel logout tokens when someone's access to the app ends (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment; null removes it.",
         permission: "app:update",
         hints: { idempotent: true },
         ...io("applications.update"),
@@ -241,11 +243,12 @@ export const applications = declareService((ctx) => {
         if (backchannelLogoutUri && !isResourceUri(backchannelLogoutUri))
           fail(422, `"${backchannelLogoutUri}" isn't an absolute https URI without a fragment.`)
 
-        const metadataChanged = patch.allowSignup !== undefined || resources !== undefined
+        const metadataChanged = [patch.allowSignup, resources, patch.color, patch.sites].some((v) => v !== undefined)
         await ctx.db
           .update(schema.oauthClient)
           .set({
             ...(name !== undefined && { name }),
+            ...(patch.icon !== undefined && { icon: patch.icon }),
             ...(patch.redirectUris !== undefined && { redirectUris: patch.redirectUris }),
             ...(patch.backchannelLogoutUri !== undefined && {
               backchannelLogoutUri: backchannelLogoutUri || null,
@@ -255,6 +258,8 @@ export const applications = declareService((ctx) => {
                 ...metadataOf(app),
                 allow_signup: patch.allowSignup ?? app.allowSignup,
                 resources: resources ?? app.resources,
+                color: patch.color === undefined ? app.color : patch.color,
+                sites: patch.sites ?? app.sites,
               }),
             }),
             updatedAt: new Date(),
