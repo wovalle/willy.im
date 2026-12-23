@@ -23,7 +23,7 @@ async function sayName(page: Page, t: LoginCopy) {
 }
 
 async function endsIn(page: Page, app: string, email: string) {
-  await expect(page.getByRole("heading", { name: `Signed in: ${NAME}, ${email}` })).toBeVisible()
+  await expect(page.locator("body")).toHaveText(`Signed in: ${NAME}, ${email}`)
   expect(page.url()).toBe(`${app}/`)
 }
 
