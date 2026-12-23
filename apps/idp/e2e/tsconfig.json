@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["*.ts"],
+  "references": [],
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "types": ["node"],
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler"
+  }
+}
