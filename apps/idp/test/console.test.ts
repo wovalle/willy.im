@@ -70,10 +70,23 @@ describe("console", () => {
 
   it("sends nobody to /login and a non-admin away from superadmin pages to /account", async () => {
     const anonymous = (await run(users.loader, { request: new Request("https://idp.willy.im/users") })) as Response
-    expect(anonymous.headers.get("location")).toBe("/login")
+    expect(anonymous.headers.get("location")).toBe("/login?next=%2Fusers")
     await signIn("member@acme.test", { role: "member", permissions: ["app:read"] })
     const member = (await run(users.loader, { request: new Request("https://idp.willy.im/users") })) as Response
     expect(member.headers.get("location")).toBe("/account")
+  })
+
+  it("comes back after signing in to the page they asked for, however they asked", async () => {
+    const at = async (path: string) =>
+      ((await run(users.loader, { request: new Request(`https://idp.willy.im${path}`) })) as Response).headers.get("location")
+    expect(await at("/users.data?_routes=routes%2Fapp%2Fusers&q=ana")).toBe("/login?next=%2Fusers%3Fq%3Dana")
+    expect(await at("/_root.data")).toBe("/login")
+    expect(await at("/")).toBe("/login")
+    const form = await run(appDetail.action, {
+      request: new Request(`https://idp.willy.im/apps/${acme.clientId}`, { method: "POST", body: new FormData() }),
+      params: { clientId: acme.clientId },
+    })
+    expect((form as Response).headers.get("location")).toBe("/login")
   })
 
   it("opens an app to a member with app:read, reading only the lists they may read", async () => {

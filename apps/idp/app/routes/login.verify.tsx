@@ -2,60 +2,83 @@ import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { Loader2 } from "lucide-react"
 
+import type { Route } from "./+types/login.verify"
 import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
+import { langOf } from "~/lib/lang"
+import { loginCopy, signInErrorText, type SignInError } from "~/lib/login-copy"
 import { safeNext } from "~/lib/next-url"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
+import { dropExpiredSignedQuery, withoutCode } from "~/lib/oauth-query"
+import { wayBack } from "~/lib/way-back.server"
+import { appContext } from "~/context"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 
-export function meta() {
-  return pageTitle("Signing in")
+export function meta({ loaderData }: Route.MetaArgs) {
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].title)
+}
+
+export async function loader({ request, context: router }: Route.LoaderArgs) {
+  const params = new URL(request.url).searchParams
+  return {
+    lang: langOf(request),
+    wayBack: await wayBack(router.get(appContext), params.get("client_id"), params.get("redirect_uri")),
+  }
 }
 
 /**
- * Target of the sign-in link embedded in the OTP email
- * (/login/verify?email=&code=). Auto-submits the carried code so clicking the
- * link signs the user in without typing.
+ * Target of the sign-in link in the code email: `/login/verify?email=&code=`,
+ * plus what /login had on its URL (the app's authorize request, or `next`).
+ * Submits the code, so tapping the link signs the person in without typing.
+ *
+ * Mail is often read in another browser than the one that asked for the code,
+ * and there the app doesn't know the request it started. So a known app is
+ * entered by a new sign-in, which works in either; the request itself only
+ * resumes for a client with no address of its own (Claude).
  */
-export default function LoginVerify() {
+export default function LoginVerify({ loaderData }: Route.ComponentProps) {
+  const t = loginCopy[loaderData.lang]
   const [params] = useSearchParams()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SignInError | null>(null)
   const ran = useRef(false)
-
-  const email = params.get("email") ?? ""
-  const code = params.get("code") ?? ""
 
   useEffect(() => {
     if (ran.current) return
     ran.current = true
 
-    if (!email || !code) {
-      setError("This sign-in link is missing information.")
-      return
-    }
+    const email = params.get("email")
+    const otp = params.get("code")
+    if (!email || !otp) return setError({ code: "OTP_EXPIRED" })
 
-    authClient.signIn.emailOtp({ email, otp: code }).then(({ error }) => {
-      if (error) setError("This sign-in link expired or was already used.")
+    // The rest of the request goes along (auth-client.ts), so an invite-only
+    // app is still asked about; expired, it would fail the whole call.
+    dropExpiredSignedQuery()
+    authClient.signIn.emailOtp({ email, otp }).then(({ data, error }) => {
+      if (error) return setError(error)
+      const resumed = (data as { url?: string } | null)?.url
       // Full-document load so the session cookie is sent on the next request.
-      else window.location.assign(safeNext(params) ?? "/")
+      window.location.assign(loaderData.wayBack ?? resumed ?? safeNext(params) ?? "/")
     })
-  }, [email, code])
+  }, [])
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-6">
+    <main id="main" lang={loaderData.lang} className="flex min-h-screen flex-col items-center justify-center p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Signing you in</CardTitle>
-          <CardDescription>{error ? "Something went wrong." : "One moment…"}</CardDescription>
+          <CardTitle render={<h1 />}>{error ? t.linkFailed : t.signingIn}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-3">
           {error ? (
-            <p className="text-destructive text-sm" role="alert">
-              {error}{" "}
-              <a href="/login" className="underline">
-                Try again
+            <>
+              <p className="text-destructive text-sm" role="alert">
+                {/* A used code reads as a wrong one; on a link nobody mistyped it. */}
+                {error.code === "INVALID_OTP" || error.code === "OTP_EXPIRED"
+                  ? t.linkSpent
+                  : signInErrorText(t, null, error)}
+              </p>
+              <a href={`/login${withoutCode(params)}`} className="text-sm underline underline-offset-4">
+                {t.signInAgain}
               </a>
-              .
-            </p>
+            </>
           ) : (
             <Loader2 className="text-muted-foreground size-5 animate-spin" />
           )}

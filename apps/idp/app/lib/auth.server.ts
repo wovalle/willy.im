@@ -19,6 +19,7 @@ import { googleConfigured, validateGoogleUser } from "./google.server"
 import { linkVerifiedIdentity } from "./identities.server"
 import { claimInvitationsForUser } from "./members.server"
 import { nameStep } from "./name-step"
+import { LOGIN_QUERY_HEADER, signInLinkQuery } from "./oauth-query"
 import type { BaseServiceContext } from "./services"
 import { sessionControl } from "./session-control.server"
 import {
@@ -32,15 +33,14 @@ import {
  * Builds the sign-in email. Contains both the 6-digit code (type it) and a
  * sign-in link that carries the code (click it) — one email, both UX paths.
  */
-function renderOtpEmail(baseUrl: string, email: string, otp: string) {
-  const link = `${baseUrl}/login/verify?email=${encodeURIComponent(email)}&code=${otp}`
+function renderOtpEmail(link: string, otp: string) {
   return {
     subject: `${otp} is your ${BRAND} sign-in code`,
     html: `<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#0a0a0a;">
       <p>El ${BRAND} has your sign-in code:</p>
       <p style="font-size:1.75rem;font-weight:700;letter-spacing:0.25em;margin:0.5rem 0;">${otp}</p>
       <p>Or skip the typing:</p>
-      <p><a href="${link}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">Sign in with ${BRAND}</a></p>
+      <p><a href="${link.replaceAll("&", "&amp;")}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">Sign in with ${BRAND}</a></p>
       <p style="color:#666;font-size:14px;">This code expires in 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it.</p>
     </body></html>`,
   }
@@ -319,12 +319,16 @@ export function createAuthService(
       emailOTP({
         otpLength: 6,
         expiresIn: 60 * 10,
-        async sendVerificationOTP({ email, otp }) {
-          const { subject, html } = renderOtpEmail(url.origin, email, otp)
+        async sendVerificationOTP({ email, otp }, ctx) {
+          // What /login had on its URL, so the link ends where the code would.
+          // Only ever a query on our own page, which checks it like /login does.
+          const pageQuery = ctx?.headers?.get(LOGIN_QUERY_HEADER)
+          const link = `${url.origin}/login/verify?${signInLinkQuery({ email, code: otp, pageQuery })}`
+          const { subject, html } = renderOtpEmail(link, otp)
 
           if (!isProd || !env.RESEND_TOKEN) {
             context.logger.info(`[auth] OTP for ${email}: ${otp}`)
-            context.logger.info(`[auth] sign-in link: ${url.origin}/login/verify?email=${encodeURIComponent(email)}&code=${otp}`)
+            context.logger.info(`[auth] sign-in link: ${link}`)
             return
           }
 

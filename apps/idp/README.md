@@ -116,6 +116,24 @@ host: `https://idp.willy.im/auth/callback/google` and
   years old, so the person signs in with an emailed code and connects Google from
   `/account` (`app/lib/google.server.ts`).
 
+## Ending at the app
+
+A sign-in ends in the app that started it, also when its authorize request is gone.
+The request resumes when it can. When it can't, `/continue?client_id=…` sends the
+person to the app's own login, which starts a new request, and with a session here
+that takes them straight in (`app/lib/way-back.server.ts`):
+
+- **The button in the code email.** The link carries what `/login` had on its URL.
+  Mail is often read in another browser, where the app doesn't know the request it
+  started, so a new one is the only kind that works in both.
+- **An invitation**, which never had a request.
+- **A request that expired** (10 minutes) on `/login`, `/name` or `/consent`.
+
+The address comes from the app's redirect URI: `<origin>/auth/login` next to
+@willyim/idp's `<origin>/auth/callback`, else the app's home page. Only for our own
+applications: anyone can register an OAuth client (Claude does), so those resume
+their request or start over from where they came.
+
 ## What an app gets
 
 - **SSO** via OIDC (`/.well-known/openid-configuration`).

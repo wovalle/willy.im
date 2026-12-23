@@ -34,6 +34,16 @@ export async function attempt<T>(
 export const refused = (value: unknown): value is { error: string; field?: string } =>
   typeof value === "object" && value !== null && "error" in value && typeof value.error === "string"
 
+/** /login, coming back to the page they asked for; a form they were sending isn't one. */
+function loginFor(request: Request): string {
+  const url = new URL(request.url)
+  // A navigation inside the console asks for the page's data: `/users.data?_routes=…`.
+  const path = url.pathname.replace(/^\/_root\.data$/, "/").replace(/\.data$/, "")
+  url.searchParams.delete("_routes")
+  if (request.method !== "GET" || path === "/") return "/login"
+  return `/login?${new URLSearchParams({ next: path + url.search })}`
+}
+
 /**
  * The console's door: the signed-in human's kit context in `tenant` (an app
  * key, or null for the IdP level). Nobody signed in goes to /login; someone
@@ -57,7 +67,7 @@ export async function consoleContext(
   const allowed =
     !!ctx && (!need || (need === "*" ? ctx.caller.isSuperadmin : ctx.caller.has(need)))
   c.logger.info("console.gate", { principal: principal?.id, tenant, need, allowed })
-  if (!principal) throw redirect("/login")
+  if (!principal) throw redirect(loginFor(request))
   if (!ctx || !allowed) throw redirect("/account")
   return ctx
 }

@@ -12,8 +12,9 @@ import { langCookie, langOf } from "~/lib/lang"
 import { clientLog } from "~/lib/log"
 import { loginCopy, signInErrorText, type SignInError } from "~/lib/login-copy"
 import { safeNext } from "~/lib/next-url"
-import { dropExpiredSignedQuery, withoutCallbackError } from "~/lib/oauth-query"
+import { dropExpiredSignedQuery, LOGIN_QUERY_HEADER, withoutCallbackError } from "~/lib/oauth-query"
 import { signupPolicy } from "~/lib/signup.server"
+import { wayBack } from "~/lib/way-back.server"
 import { appContext } from "~/context"
 import { GuachiMark } from "~/components/guachi-mark"
 import { Button } from "~/components/ui/button"
@@ -42,15 +43,16 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
   }
-  if (!params.has("sig")) return { ...page, app: null }
+  if (!params.has("sig")) return { ...page, app: null, wayBack: null }
 
   const clientId = params.get("client_id")
-  const [client, policy] = await Promise.all([
+  const [client, policy, back] = await Promise.all([
     consentClient(context, clientId, params.get("redirect_uri")),
     signupPolicy(context, clientId),
+    wayBack(context, clientId, params.get("redirect_uri")),
   ])
-  if (client.name === UNNAMED_CLIENT) return { ...page, app: null }
-  return { ...page, app: { name: client.name, icon: client.icon, inviteOnly: policy?.open === false } }
+  if (client.name === UNNAMED_CLIENT) return { ...page, app: null, wayBack: back }
+  return { ...page, wayBack: back, app: { name: client.name, icon: client.icon, inviteOnly: policy?.open === false } }
 }
 
 /** The language switch. */
@@ -87,9 +89,10 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   // An authorize request expires ten minutes after the redirect here, and every
   // auth call carrying it fails from then on. Drop it as soon as it does —
   // on load, when the tab comes back, and right before each call — so the page
-  // keeps working as a plain sign-in.
+  // keeps working as a plain sign-in. One that still ends at the app when the
+  // app has a login of its own to go to; otherwise they're told to start over.
   function dropExpired() {
-    if (dropExpiredSignedQuery()) setExpired(true)
+    if (dropExpiredSignedQuery(loaderData.wayBack)) setExpired(!loaderData.wayBack)
   }
 
   useEffect(() => {
@@ -135,7 +138,11 @@ export default function Login({ loaderData }: Route.ComponentProps) {
 
   async function sendCode() {
     start("email")
-    const { error } = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" })
+    const { error } = await authClient.emailOtp.sendVerificationOtp(
+      { email, type: "sign-in" },
+      // The email's link has to end at the same place as the code.
+      { headers: { [LOGIN_QUERY_HEADER]: window.location.search } },
+    )
     setPending(null)
     if (error) return setError({ ...error, sending: true })
     setResent(step === "code")
