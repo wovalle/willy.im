@@ -48,7 +48,7 @@ function loginFor(request: Request): string {
  * The console's door: the signed-in human's kit context in `tenant` (an app
  * key, or null for the IdP level). Nobody signed in goes to /login; someone
  * who holds nothing there, or lacks `need` (`"*"`: a superadmin), goes to
- * /account — a bounce beats a dead end for someone who simply isn't an admin.
+ * /apps — a bounce beats a dead end for someone who simply isn't an admin.
  * What they may do once in is each method's own permission.
  */
 export async function consoleContext(
@@ -68,6 +68,6 @@ export async function consoleContext(
     !!ctx && (!need || (need === "*" ? ctx.caller.isSuperadmin : ctx.caller.has(need)))
   c.logger.info("console.gate", { principal: principal?.id, tenant, need, allowed })
   if (!principal) throw redirect(loginFor(request))
-  if (!ctx || !allowed) throw redirect("/account")
+  if (!ctx || !allowed) throw redirect("/apps")
   return ctx
 }

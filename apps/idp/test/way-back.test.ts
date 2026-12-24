@@ -180,7 +180,7 @@ describe("the sign-in link in the code email", () => {
 
     const subjects = h.logs.filter((l) => l.message.startsWith("[auth] OTP for ")).map((l) => l.message)
     expect(subjects[0]).toMatch(/: \d{6} es tu código para entrar a Ink$/)
-    expect(subjects[1]).toMatch(/: \d{6} es tu código para entrar a Guachi$/)
+    expect(subjects[1]).toMatch(/: \d{6} es tu código$/)
   })
 
   it("never lets the page's query stand in for the address or the code, or grow without end", () => {

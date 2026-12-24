@@ -192,6 +192,28 @@ describe("application lifecycle", () => {
       })
     })
 
+    it("sets how the app looks, and takes it back", async () => {
+      await register()
+      const look = {
+        icon: "https://acme.test/icon.svg",
+        color: "#2447c4",
+        sites: [{ host: "other.test", name: "Other", icon: null, color: "#112233" }],
+      }
+      const { applications } = await as()
+      expect(await applications.update(look)).toMatchObject(look)
+      // What it doesn't mention stays.
+      expect(await applications.update({ name: "Acme Inc" })).toMatchObject({ ...look, name: "Acme Inc" })
+      const none = { icon: null, color: null, sites: [] }
+      expect(await applications.update(none)).toMatchObject(none)
+    })
+
+    it("refuses an icon that isn't https, and a color that isn't one", async () => {
+      await register()
+      const { applications } = await as()
+      for (const patch of [{ icon: "http://acme.test/icon.svg" }, { color: "blue" }, { color: '#fff" onload="x' }])
+        expect(await failureOf(applications.update(patch))).toMatchObject({ status: 400 })
+    })
+
     it("replaces the product-permission catalog", async () => {
       const { clientId } = await register()
       const next = await (await as()).catalog.declare({

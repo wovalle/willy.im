@@ -68,12 +68,12 @@ describe("console", () => {
     return user
   }
 
-  it("sends nobody to /login and a non-admin away from superadmin pages to /account", async () => {
+  it("sends nobody to /login and a non-admin away from superadmin pages to /apps", async () => {
     const anonymous = (await run(users.loader, { request: new Request("https://idp.willy.im/users") })) as Response
     expect(anonymous.headers.get("location")).toBe("/login?next=%2Fusers")
     await signIn("member@acme.test", { role: "member", permissions: ["app:read"] })
     const member = (await run(users.loader, { request: new Request("https://idp.willy.im/users") })) as Response
-    expect(member.headers.get("location")).toBe("/account")
+    expect(member.headers.get("location")).toBe("/apps")
   })
 
   it("comes back after signing in to the page they asked for, however they asked", async () => {
@@ -100,9 +100,9 @@ describe("console", () => {
     expect(data.isSuperadmin).toBe(false)
   })
 
-  it("bounces someone who holds nothing in the app to /account", async () => {
+  it("bounces someone who holds nothing in the app to /apps", async () => {
     await signIn("stranger@x.test")
-    expect(((await page()) as Response).headers.get("location")).toBe("/account")
+    expect(((await page()) as Response).headers.get("location")).toBe("/apps")
   })
 
   it("runs an intent through its method, and shows a refusal on the form", async () => {

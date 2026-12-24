@@ -139,6 +139,16 @@ const intents: Record<string, Intent> = {
     if (redirectUris.length === 0) return { error: "Add at least one redirect URI.", field: "redirectUris" }
     return done(ctx.services.applications.update({ redirectUris }), "redirects", "redirectUris")
   },
+  "update-look": (ctx, form) =>
+    done(
+      ctx.services.applications.update({
+        name: text(form, "name"),
+        icon: text(form, "icon") || null,
+        color: text(form, "color") || null,
+      }),
+      "look",
+      "look",
+    ),
   "update-app-metadata": (ctx, form) =>
     done(ctx.services.applications.update({ allowSignup: form.get("allow_signup") === "on" }), "app-metadata"),
   "add-permission": async (ctx, form) => {
@@ -327,7 +337,49 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           </dl>
 
           {can("app:update") ? (
-          <Form method="post" className="flex flex-col gap-2">
+          <Form method="post" className="flex flex-col gap-4">
+            <input type="hidden" name="intent" value="update-look" />
+            <div className="grid gap-4 sm:grid-cols-[2fr_3fr_1fr]">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" name="name" defaultValue={application.name ?? ""} required disabled={busy} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="icon">Icon URL</Label>
+                <Input
+                  id="icon"
+                  name="icon"
+                  type="url"
+                  placeholder="https://"
+                  defaultValue={application.icon ?? ""}
+                  disabled={busy}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="color">Color</Label>
+                <Input
+                  id="color"
+                  name="color"
+                  placeholder="#2447c4"
+                  defaultValue={application.color ?? ""}
+                  disabled={busy}
+                />
+              </div>
+            </div>
+            {field === "look" && error ? (
+              <p role="alert" className="text-destructive text-sm">
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" variant="outline" disabled={busy} className="self-start">
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              Save name and icon
+            </Button>
+          </Form>
+          ) : null}
+
+          {can("app:update") ? (
+          <Form method="post" className="flex flex-col gap-2 border-t pt-4">
             <input type="hidden" name="intent" value="update-redirects" />
             <Label htmlFor="redirectUris">Redirect URIs</Label>
             <textarea
