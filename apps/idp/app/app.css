@@ -128,3 +128,47 @@
     @apply font-sans;
     }
 }
+
+/* The guard at the door (components/doorway.tsx) is never quite still: he sways,
+   bobs, tilts his head and blinks. Only for people who don't ask for less motion. */
+.guard-sway,
+.guard-bob,
+.guard-head,
+.guard-arm {
+  transform-box: view-box;
+}
+.guard-sway { transform-origin: 100px 214px; }
+.guard-head { transform-origin: 100px 128px; }
+.guard-arm { transform-origin: 142px 206px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guard-sway { animation: guard-sway 4.8s ease-in-out infinite alternate; }
+  .guard-bob { animation: guard-bob 3s ease-in-out infinite; }
+  .guard-head { animation: guard-head 7s ease-in-out infinite; }
+  .guard-arm { animation: guard-arm 2.4s ease-in-out infinite alternate; }
+  .guard-lids { animation: guard-lids 6s step-end infinite; }
+  .says { animation: says 0.28s ease-out; }
+}
+
+@keyframes guard-sway {
+  from { transform: rotate(-0.7deg); }
+  to { transform: rotate(0.7deg); }
+}
+@keyframes guard-bob {
+  50% { transform: translateY(-3px); }
+}
+@keyframes guard-head {
+  0%, 58%, 82%, 100% { transform: none; }
+  66%, 74% { transform: rotate(-5deg); }
+}
+@keyframes guard-arm {
+  to { transform: rotate(-3deg); }
+}
+@keyframes guard-lids {
+  0%, 32.5%, 82.5%, 88.5% { opacity: 0; }
+  30%, 80%, 86% { opacity: 1; }
+}
+@keyframes says {
+  0% { opacity: 0; transform: scale(0.88); }
+  70% { opacity: 1; transform: scale(1.02); }
+}

@@ -5,23 +5,30 @@ import { Loader2 } from "lucide-react"
 import type { Route } from "./+types/login.verify"
 import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
+import { destinationApp } from "~/lib/consent.server"
 import { langOf } from "~/lib/lang"
 import { loginCopy, signInErrorText, type SignInError } from "~/lib/login-copy"
 import { safeNext } from "~/lib/next-url"
 import { dropExpiredSignedQuery, withoutCode } from "~/lib/oauth-query"
 import { wayBack } from "~/lib/way-back.server"
 import { appContext } from "~/context"
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
+import { Doorway } from "~/components/doorway"
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageTitle(loginCopy[loaderData?.lang ?? "en"].title)
 }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
+  const context = router.get(appContext)
   const params = new URL(request.url).searchParams
+  const [app, back] = await Promise.all([
+    destinationApp(context, params),
+    wayBack(context, params.get("client_id"), params.get("redirect_uri")),
+  ])
   return {
     lang: langOf(request),
-    wayBack: await wayBack(router.get(appContext), params.get("client_id"), params.get("redirect_uri")),
+    app: app && { name: app.name, icon: app.icon, color: app.color },
+    wayBack: back,
   }
 }
 
@@ -36,7 +43,8 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
  * resumes for a client with no address of its own (Claude).
  */
 export default function LoginVerify({ loaderData }: Route.ComponentProps) {
-  const t = loginCopy[loaderData.lang]
+  const { lang, app } = loaderData
+  const t = loginCopy[lang]
   const [params] = useSearchParams()
   const [error, setError] = useState<SignInError | null>(null)
   const ran = useRef(false)
@@ -61,29 +69,28 @@ export default function LoginVerify({ loaderData }: Route.ComponentProps) {
   }, [])
 
   return (
-    <main id="main" lang={loaderData.lang} className="flex min-h-screen flex-col items-center justify-center p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle render={<h1 />}>{error ? t.linkFailed : t.signingIn}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {error ? (
-            <>
-              <p className="text-destructive text-sm" role="alert">
-                {/* A used code reads as a wrong one; on a link nobody mistyped it. */}
-                {error.code === "INVALID_OTP" || error.code === "OTP_EXPIRED"
-                  ? t.linkSpent
-                  : signInErrorText(t, null, error)}
-              </p>
-              <a href={`/login${withoutCode(params)}`} className="text-sm underline underline-offset-4">
-                {t.signInAgain}
-              </a>
-            </>
-          ) : (
-            <Loader2 className="text-muted-foreground size-5 animate-spin" />
-          )}
-        </CardContent>
-      </Card>
-    </main>
+    <Doorway
+      lang={lang}
+      app={app}
+      pose={error ? "stop" : "list"}
+      says={error ? t.linkFailed : t.signingIn}
+      refuses={!!error}
+    >
+      {error ? (
+        <>
+          <p className="text-destructive text-sm" role="alert">
+            {/* A used code reads as a wrong one; on a link nobody mistyped it. */}
+            {error.code === "INVALID_OTP" || error.code === "OTP_EXPIRED"
+              ? t.linkSpent
+              : signInErrorText(t, app?.name ?? null, error)}
+          </p>
+          <a href={`/login${withoutCode(params)}`} className="text-sm underline underline-offset-4">
+            {t.signInAgain}
+          </a>
+        </>
+      ) : (
+        <Loader2 className="text-muted-foreground size-5 animate-spin" />
+      )}
+    </Doorway>
   )
 }

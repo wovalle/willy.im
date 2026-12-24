@@ -1,10 +1,16 @@
 import { BRAND } from "./brand"
 import type { Lang } from "./lang"
 
-/** The emails people get from Guachi: a sign-in code, and an invitation to an app. */
+/** The emails people get from the guard at an app's door: a sign-in code, and an invitation. */
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** `from` under the app's name: it is the app they are entering. */
+export function sender(from: string, app: string | null): string {
+  const address = /<([^<>]+)>/.exec(from)?.[1] ?? from
+  return app ? `"${app.replace(/["\\<>\p{Cc}]/gu, "")}" <${address}>` : from
+}
 
 const layout = (lang: Lang, body: string) =>
   `<!DOCTYPE html><html lang="${lang}"><head><meta name="viewport" content="width=device-width"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#0a0a0a;">${body}</body></html>`
@@ -14,32 +20,39 @@ const button = (href: string, label: string) =>
 
 const small = (text: string) => `<p style="color:#666;font-size:14px;">${escapeHtml(text)}</p>`
 
+const SIGNED = {
+  en: (app: string) => `${BRAND}, at ${app}'s door`,
+  es: (app: string) => `El ${BRAND}, en la entrada de ${app}`,
+} satisfies Record<Lang, unknown>
+
 const CODE = {
   en: {
-    subject: (code: string, to: string) => `${code} is your code to sign in to ${to}`,
-    intro: (to: string) => `Your code to sign in to ${to}:`,
-    button: (to: string) => `Sign in to ${to}`,
+    subject: (code: string, app: string | null) => (app ? `${code} is your code to enter ${app}` : `${code} is your code`),
+    intro: (app: string | null) => `Here's the code I asked you for${app ? `, to enter ${app}` : ""}:`,
+    button: (app: string | null) => (app ? `Enter ${app}` : "Enter"),
     note: "It expires in 10 minutes. If you didn't ask for it, ignore this email.",
   },
   es: {
-    subject: (code: string, to: string) => `${code} es tu código para entrar a ${to}`,
-    intro: (to: string) => `Tu código para entrar a ${to}:`,
-    button: (to: string) => `Entrar a ${to}`,
+    subject: (code: string, app: string | null) =>
+      app ? `${code} es tu código para entrar a ${app}` : `${code} es tu código`,
+    intro: (app: string | null) => `Este es el código que te pedí${app ? ` para entrar a ${app}` : ""}:`,
+    button: (app: string | null) => (app ? `Entrar a ${app}` : "Entrar"),
     note: "Vence en 10 minutos. Si no lo pediste, ignora este correo.",
   },
 } satisfies Record<Lang, unknown>
 
 /** The code to type, and a button that carries it: one email, both ways in. */
 export function codeEmail(input: { lang: Lang; app: string | null; code: string; link: string }) {
-  const t = CODE[input.lang]
-  const to = input.app ?? BRAND
+  const { lang, app } = input
+  const t = CODE[lang]
   return {
-    subject: t.subject(input.code, to),
+    subject: t.subject(input.code, app),
     html: layout(
-      input.lang,
-      `<p>${escapeHtml(t.intro(to))}</p>
+      lang,
+      `<p>${escapeHtml(t.intro(app))}</p>
       <p style="font-size:1.75rem;font-weight:700;letter-spacing:0.25em;margin:0.5rem 0;">${input.code}</p>
-      ${button(input.link, t.button(to))}
+      ${button(input.link, t.button(app))}
+      <p>${escapeHtml(app ? SIGNED[lang](app) : lang === "es" ? `El ${BRAND}` : BRAND)}</p>
       ${small(t.note)}`,
     ),
   }
@@ -49,15 +62,18 @@ export function codeEmail(input: { lang: Lang; app: string | null; code: string;
  * In both languages: whoever sends an invitation is often an agent, and nothing
  * says which one the invited person reads.
  */
-export function inviteEmail(input: { app: string; link: string }) {
-  const { app } = input
+export function inviteEmail(input: { app: string; invitedBy: string | null; link: string }) {
+  const { app, invitedBy } = input
+  const es = `${invitedBy ? `${invitedBy} te invitó` : "Te invitaron"} a ${app} y ya estás en la lista. Ven con este correo y te dejo pasar.`
+  const en = `${invitedBy ? `${invitedBy} invited you` : "You're invited"} to ${app}, and you're on the list. Come with this email and I'll let you in.`
   return {
     subject: `Te invitaron a ${app} / You're invited to ${app}`,
     html: layout(
       "es",
-      `<p>${escapeHtml(`Te invitaron a ${app}. Entra con tu cuenta ${BRAND}. Si no tienes, la creamos con este correo.`)}</p>
-      <p lang="en">${escapeHtml(`You're invited to ${app}. Sign in with your ${BRAND} account. If you don't have one, we'll create it with this email.`)}</p>
-      ${button(input.link, "Aceptar / Accept")}
+      `<p>${escapeHtml(es)}</p>
+      <p lang="en">${escapeHtml(en)}</p>
+      ${button(input.link, "Entrar / Enter")}
+      <p>${escapeHtml(SIGNED.es(app))}</p>
       ${small("La invitación vence en 7 días. Si no la esperabas, ignora este correo.")}
       <div lang="en">${small("The invitation expires in 7 days. If you weren't expecting it, ignore this email.")}</div>`,
     ),

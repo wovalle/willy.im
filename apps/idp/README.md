@@ -126,7 +126,8 @@ that takes them straight in (`app/lib/way-back.server.ts`):
 - **The button in the code email.** The link carries what `/login` had on its URL.
   Mail is often read in another browser, where the app doesn't know the request it
   started, so a new one is the only kind that works in both.
-- **An invitation**, which never had a request.
+- **An invitation**, which never had a request. Its link opens the app's door with
+  their email filled in (`invite`, its token, says who invited them).
 - **A request that expired** (10 minutes) on `/login`, `/name` or `/consent`.
 
 The address comes from the app's redirect URI: `<origin>/auth/login` next to
@@ -136,8 +137,19 @@ their request or start over from where they came.
 
 ## What people read
 
-The sign-in pages (`/login`, `/name`, `/consent`, `/invite/accept`) and the code
-email are in Spanish or English: the language picked on the page, else the
+People enter an app, and Guachi is the guard who checks them at its door. So every
+sign-in page is that door (`app/components/doorway.tsx`), painted in the app's color
+with its icon and name in white, and the guard, whose line is the page's heading. Both
+are set per app in the console or with `applications.update`: `icon` is only the mark,
+light and with no background, and `color` is dark enough to read white on it. An app
+with another name at another address, like Ink in Bender, lists it in `sites`. The
+icons of the willy.im apps are in `public/icons/`. The guard moves (`app/app.css`),
+except for people whose device asks for less motion.
+
+Whoever comes on the way to no app, and isn't an admin, gets the doors that open for
+them: `/apps`.
+
+The sign-in pages (`/login`, `/name`, `/consent`, `/apps`) and the code email are in Spanish or English: the language picked on the page, else the
 browser's (`app/lib/lang.ts`). An invitation is in both, because nothing says which
 one the invited person reads. The words are in `app/lib/login-copy.ts` and
 `app/lib/emails.ts`. The console is in English.
@@ -283,7 +295,7 @@ npm run e2e --workspace=idp            # sign in through a real browser
 
 `npm run e2e` (Playwright, `e2e/`) builds the IdP with its own local database
 and signs people in to two small apps, on a phone, in Spanish and in English:
-the code, the button in the email, an invitation, and Claude connecting. It
+the code, the button in the email, an invitation, a refusal, and Claude connecting. It
 leaves a picture of each screen in `e2e/screenshots/`; in CI they are the
 `idp-screenshots` artifact of the run. A first run on a machine needs
 `npx playwright install chromium`.

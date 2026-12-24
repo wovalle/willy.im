@@ -14,6 +14,8 @@ export default [
   route("consent", "routes/consent.tsx"),
   // Asked once, between signing in and consent, of whoever has no name yet.
   route("name", "routes/name.tsx"),
+  // The apps someone can enter, for whoever came to none.
+  route("apps", "routes/my-apps.tsx"),
   route("auth/*", "routes/auth/auth.$.ts"),
 
   // Every user's avatar, seeded on their id. Public and database-free — see the
@@ -25,7 +27,7 @@ export default [
   route(".well-known/openid-configuration/auth", "routes/well-known/openid.ts"),
 
   // Authenticated console at the root. Admins see Applications + Users;
-  // everyone gets Account. Logged-out visitors are redirected to /login.
+  // everyone else is sent to /apps, and gets Account. Logged-out visitors are redirected to /login.
   route("", "routes/app/layout.tsx", [
     index("routes/app/applications.tsx"),
     route("apps/:clientId", "routes/app/app-detail.tsx"),
