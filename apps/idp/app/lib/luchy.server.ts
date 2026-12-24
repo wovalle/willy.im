@@ -26,8 +26,20 @@ import { principalFrom } from "./caller.server"
  * answered before React Router, and API mutations are events too.
  */
 
-/** Public ingest key — it ships in the HTML for the browser script too. */
-export const LUCHY_API_KEY = "f7060145b46b4668a609b2c6b79c04a3"
+/**
+ * Until LUCHY_API_KEY is set on the Worker. A copy of this repo reports to our
+ * project with it, so it goes once the setting has taken over.
+ */
+const FORMER_API_KEY = "f7060145b46b4668a609b2c6b79c04a3"
+
+/** Where events go, and whether any do: only from production. */
+function luchyProject(app: AppContext) {
+  return {
+    apiKey: app.getAppEnv("LUCHY_API_KEY") || FORMER_API_KEY,
+    secret: app.getAppEnv("LUCHY_SECRET_KEY"),
+    enabled: app.getAppEnv("APP_ENV") === "production",
+  }
+}
 
 /**
  * Deviations from the package defaults, on purpose: auth *is* this product, so
@@ -97,9 +109,7 @@ export function trackRequest(
   const url = new URL(request.url)
   const middleware = luchyMiddleware({
     ...LUCHY_TRACKER_OPTIONS,
-    apiKey: LUCHY_API_KEY,
-    secret: app.getAppEnv("LUCHY_SECRET_KEY"),
-    enabled: app.getAppEnv("APP_ENV") === "production",
+    ...luchyProject(app),
     waitUntil: () => (promise) => app.cloudflare.ctx.waitUntil(promise),
     identity: luchyIdentity,
     onError: (error) =>
@@ -115,15 +125,12 @@ export async function trackServerEvent(
   event: {
     name: string
     pathname: string
+    hostname: string
     userAgent?: string
     payload?: LuchyPayload
   },
   identity: LuchyIdentity,
 ): Promise<void> {
-  const luchy = createLuchy({
-    apiKey: LUCHY_API_KEY,
-    secret: app.getAppEnv("LUCHY_SECRET_KEY"),
-    enabled: app.getAppEnv("APP_ENV") === "production",
-  })
+  const luchy = createLuchy(luchyProject(app))
   await luchy.track({ ...event, type: "server" }, identity)
 }
