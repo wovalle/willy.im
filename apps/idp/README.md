@@ -157,8 +157,14 @@ that isn't an SVG that stands by itself, keeps the logo it had, and only ever dr
 as an image, where an SVG can't run scripts. An app with another name at another
 address, like Ink in Bender, lists it in `sites`. Without a logo, the door shows the
 first letter of the name. Clients that registered themselves (Claude) never get one:
-anyone could register with someone else's. Bender's logo is still a file,
-`public/icons/bender.svg`.
+anyone could register with someone else's.
+
+Whoever doesn't hold the app's key changes them with the `set-app-look.yml` workflow,
+which writes the same registration and deploys nothing:
+
+```bash
+gh workflow run set-app-look.yml -R wovalle/willy.im -f app=invoices -f logo="$(cat logo.svg)"
+```
 
 Whoever comes on the way to no app, and isn't an admin, gets the doors that open for
 them: `/apps`.

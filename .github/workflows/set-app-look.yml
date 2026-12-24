@@ -1,0 +1,55 @@
+name: Set an app's look
+
+# Changes the name, logo or color an app has at Guachi's door, in its registration.
+# Nothing is deployed: the next person to sign in sees it. For whoever doesn't hold
+# the app's own key, which does the same with `applications.update`.
+#
+#   gh workflow run set-app-look.yml -f app=invoices -f logo="$(cat logo.svg)"
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App key, e.g. invoices"
+        required: true
+      host:
+        description: "Only for an app with another name there, e.g. ink.willy.im (app: bender)"
+      logo:
+        description: "The text of an SVG file: only the mark, light, no background, its colors inside"
+      color:
+        description: "The door, e.g. #2447c4: dark enough to read white on it"
+      name:
+        description: "What people call it"
+
+concurrency:
+  group: set-app-look
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  set:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set it
+        working-directory: apps/idp
+        run: node scripts/set-app-look.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d5705803ba3e46be8c7b0566e47ff7d6
+          APP: ${{ inputs.app }}
+          HOST: ${{ inputs.host }}
+          LOGO: ${{ inputs.logo }}
+          COLOR: ${{ inputs.color }}
+          NAME: ${{ inputs.name }}
