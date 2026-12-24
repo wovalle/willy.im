@@ -1,5 +1,12 @@
 # @willyim/idp
 
+## 2.2.0
+
+### Minor Changes
+
+- af0d3a1: An application has a `logo` (the text of an SVG file), a `color` and `sites` (its other names, by address): part of its registration, set with `applications.register` and `applications.update`.
+- 834402b: `clients.list` and `clients.delete`: the programs people connect to the apps, like Claude. `applications.list` answers only applications.
+
 ## 2.1.0
 
 ### Minor Changes
