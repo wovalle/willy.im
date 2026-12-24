@@ -13,6 +13,7 @@ import type { BaseServiceContext } from "./lib/services"
 import { app_tokens } from "./services/app-tokens"
 import { audit } from "./services/audit"
 import { applications, catalog } from "./services/applications"
+import { clients } from "./services/clients"
 import { identities } from "./services/identities"
 import { admin_keys, management_keys } from "./services/keys"
 import { invitations, members } from "./services/members"
@@ -79,6 +80,7 @@ const services = {
   identities,
   applications,
   catalog,
+  clients,
   users,
   audit,
 }

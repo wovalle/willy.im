@@ -133,6 +133,27 @@ export const WorkspaceSchema = z.object({
 
 export const ApplicationListSchema = z.object({ applications: z.array(ApplicationSchema) })
 
+/** A program people connect to the apps (Claude, Claude Code): an OAuth client that is no application. */
+export const ConnectedClientSchema = z.object({
+  clientId: z.string(),
+  name: z.string().nullable(),
+  host: z.string().nullable().describe("Where it lives, or takes its answers"),
+  source: z
+    .enum(["document", "registration"])
+    .describe(
+      "document: it says who it is with a URL, one client for everyone. registration: it registered itself, a new client per connection",
+    ),
+  people: z.number().describe("People with a connection that still works"),
+  connections: z
+    .number()
+    .describe("Connections that still work: deleting the client makes each of them sign in again"),
+  lastUsedAt: z.string().nullable().describe("ISO 8601: when a connection last got a token"),
+  createdAt: z.string().describe("ISO 8601 timestamp"),
+})
+export const ConnectedClientListSchema = z.object({ clients: z.array(ConnectedClientSchema) })
+export const DeleteClientsInput = z.object({ clientIds: z.array(z.string().min(1)).min(1).max(50) })
+export const DeletedClientsSchema = z.object({ deleted: z.number() })
+
 /**
  * Register an application. Superadmin only — there is no app to scope it to
  * yet, so no per-app permission could authorize it.
@@ -651,6 +672,9 @@ export const methods = {
   "applications.delete": { scope: "app", input: undefined, output: OkSchema },
   "applications.rotate_secret": { scope: "app", input: undefined, output: ClientSecretSchema },
   "catalog.declare": { scope: "app", input: SetAppPermissionsInput, output: AppPermissionsSchema },
+
+  "clients.list": { scope: "idp", input: undefined, output: ConnectedClientListSchema },
+  "clients.delete": { scope: "idp", input: DeleteClientsInput, output: DeletedClientsSchema },
 
   "users.list": { scope: "idp", input: undefined, output: UserListSchema },
   "users.find": { scope: "idp", input: FindUserInput, output: FoundUserSchema },

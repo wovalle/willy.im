@@ -25,12 +25,15 @@ export type ApplicationSummary = {
   /** Protected resource URIs (e.g. the app's MCP server) — valid `resource` audiences. */
   resources: string[]
   redirectUris: string[]
+  /** It says who it is with a URL, instead of registering (mcp-clients.server.ts). */
+  documented: boolean
   /** Where back-channel logout tokens go; null when the app registered none. */
   backchannelLogoutUri: string | null
   disabled: boolean
   createdAt: Date
 }
 
+/** Every OAuth client: our applications (`app`), and what people connect to them. */
 export async function listApplications(ctx: BaseServiceContext): Promise<ApplicationSummary[]> {
   const rows = await ctx.db
     .select({
@@ -39,6 +42,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
       icon: schema.oauthClient.icon,
       metadata: schema.oauthClient.metadata,
       redirectUris: schema.oauthClient.redirectUris,
+      clientDiscoveryId: schema.oauthClient.clientDiscoveryId,
       backchannelLogoutUri: schema.oauthClient.backchannelLogoutUri,
       disabled: schema.oauthClient.disabled,
       createdAt: schema.oauthClient.createdAt,
@@ -60,6 +64,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
       resourceTypes: meta.resource_types,
       resources: meta.resources,
       redirectUris: coerceUriList(r.redirectUris),
+      documented: !!r.clientDiscoveryId,
       backchannelLogoutUri: r.backchannelLogoutUri ?? null,
       disabled: !!r.disabled,
       createdAt: r.createdAt ?? new Date(0),
