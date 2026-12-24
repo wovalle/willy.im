@@ -163,7 +163,8 @@ Whoever doesn't hold the app's key changes them with the `set-app-look.yml` work
 which writes the same registration and deploys nothing:
 
 ```bash
-gh workflow run set-app-look.yml -R wovalle/willy.im -f app=invoices -f logo="$(cat logo.svg)"
+gh api repos/wovalle/willy.im/dispatches -f event_type=set-app-look \
+  -f "client_payload[app]=invoices" -f "client_payload[logo]=$(cat logo.svg)"
 ```
 
 Whoever comes on the way to no app, and isn't an admin, gets the doors that open for
