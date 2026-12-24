@@ -45,6 +45,10 @@ const appEnvSchema = z.object({
   // empty ⇒ nothing is reported (local dev, tests). See error-reporting.server.ts.
   GLITCHTIP_DSN: z.string().optional(),
 
+  // Luchy ingest key: the project events go to. Anyone can read it in the page,
+  // but it stays out of the repo, so a copy of the code reports nowhere of ours.
+  LUCHY_API_KEY: z.string().trim().optional(),
+
   // Luchy (project idp.willy.im) secret key, `lsk_…` — a Worker secret. Signs
   // the identity on events and pageviews and authenticates person-profile
   // updates. Unset ⇒ events still ship in production, but anonymous.

@@ -36,7 +36,8 @@
     // Error reporting goes to GlitchTip (bugs.romo.fyi, org kasso, project idp)
     // when the Worker secret GLITCHTIP_DSN is set —
     // `wrangler secret put GLITCHTIP_DSN`. Unset ⇒ nothing is reported.
-    // Luchy (project idp.willy.im) signs identities with the Worker secret
+    // Luchy: the project's ingest key is the Worker secret LUCHY_API_KEY, not a
+    // var here, so copies of this repo don't report to it. It signs identities with
     // LUCHY_SECRET_KEY — `wrangler secret put LUCHY_SECRET_KEY`. Unset ⇒
     // events are anonymous.
   },

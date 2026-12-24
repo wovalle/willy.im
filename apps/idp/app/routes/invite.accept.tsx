@@ -42,6 +42,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
         {
           name: "invite/accept:claim",
           pathname: "/invite/accept",
+          hostname: new URL(request.url).hostname,
           userAgent: request.headers.get("user-agent") ?? undefined,
           payload: { app: invite.applicationId },
         },
