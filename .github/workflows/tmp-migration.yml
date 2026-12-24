@@ -14,7 +14,7 @@ jobs:
       - run: npm ci
       - working-directory: apps/idp
         run: |
-          LOCAL_DB_PATH=x.sqlite npx drizzle-kit generate --custom --name delete_unused_clients
+          LOCAL_DB_PATH=x.sqlite npx drizzle-kit generate --custom --name delete_unused_claude_clients
           git status --short drizzle
           echo PICTURES-START
           tar -cz $(git ls-files -o --exclude-standard drizzle) | base64 -w 1000
