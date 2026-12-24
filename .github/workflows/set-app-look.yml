@@ -4,8 +4,15 @@ name: Set an app's look
 # Nothing is deployed: the next person to sign in sees it. For whoever doesn't hold
 # the app's own key, which does the same with `applications.update`.
 #
-#   gh workflow run set-app-look.yml -f app=invoices -f logo="$(cat logo.svg)"
+#   gh api repos/wovalle/willy.im/dispatches -f event_type=set-app-look \
+#     -f "client_payload[app]=invoices" -f "client_payload[logo]=$(cat logo.svg)"
+#
+# That call needs what a push to main needs, write access to the contents, and an
+# agent's GitHub access often has nothing for Actions. The form on the Actions page
+# does the same.
 on:
+  repository_dispatch:
+    types: [set-app-look]
   workflow_dispatch:
     inputs:
       app:
@@ -48,8 +55,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: d5705803ba3e46be8c7b0566e47ff7d6
-          APP: ${{ inputs.app }}
-          HOST: ${{ inputs.host }}
-          LOGO: ${{ inputs.logo }}
-          COLOR: ${{ inputs.color }}
-          NAME: ${{ inputs.name }}
+          APP: ${{ inputs.app || github.event.client_payload.app }}
+          HOST: ${{ inputs.host || github.event.client_payload.host }}
+          LOGO: ${{ inputs.logo || github.event.client_payload.logo }}
+          COLOR: ${{ inputs.color || github.event.client_payload.color }}
+          NAME: ${{ inputs.name || github.event.client_payload.name }}
