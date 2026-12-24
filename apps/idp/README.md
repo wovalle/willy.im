@@ -303,7 +303,8 @@ and the root loader hands `<LuchyScript>` a signed identity: the signed-in user
 or a bearer key by its audit label. Events ship only when `APP_ENV` is
 `production`, and say which host they come from. The project's ingest key is
 the Worker secret `LUCHY_API_KEY`: every visitor can read it in the page, but out
-of the repo a copy of this code doesn't report to our project. The secret key is
+of the repo a copy of this code doesn't report to our project. Without it no
+events ship; `.github/workflows/set-luchy-key.yml` changes it. The secret key is
 the Worker secret `LUCHY_SECRET_KEY`
 (`wrangler secret put LUCHY_SECRET_KEY`); unset means events still ship, but
 anonymous.

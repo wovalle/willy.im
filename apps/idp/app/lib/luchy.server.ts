@@ -27,17 +27,15 @@ import { principalFrom } from "./caller.server"
  */
 
 /**
- * Until LUCHY_API_KEY is set on the Worker. A copy of this repo reports to our
- * project with it, so it goes once the setting has taken over.
+ * Where events go, and whether any do: only from production, and only with the
+ * project's key, which is a Worker setting so copies of this repo don't have it.
  */
-const FORMER_API_KEY = "f7060145b46b4668a609b2c6b79c04a3"
-
-/** Where events go, and whether any do: only from production. */
 function luchyProject(app: AppContext) {
+  const apiKey = app.getAppEnv("LUCHY_API_KEY") ?? ""
   return {
-    apiKey: app.getAppEnv("LUCHY_API_KEY") || FORMER_API_KEY,
+    apiKey,
     secret: app.getAppEnv("LUCHY_SECRET_KEY"),
-    enabled: app.getAppEnv("APP_ENV") === "production",
+    enabled: app.getAppEnv("APP_ENV") === "production" && apiKey !== "",
   }
 }
 
