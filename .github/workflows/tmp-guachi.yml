@@ -1,0 +1,19 @@
+name: tmp guachi
+on:
+  push:
+    branches: [tmp-guachi-pictures]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e --workspace=idp -- robot
+      - if: always()
+        run: |
+          echo PICTURES-START; tar -C apps/idp/e2e/screenshots -cz . | base64 -w 1000; echo PICTURES-END
