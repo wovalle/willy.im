@@ -54,22 +54,6 @@ jobs:
       - name: Resources before
         run: npx wrangler d1 execute db --remote --command "SELECT identifier, disabled FROM oauth_resource ORDER BY identifier"
 
-      # For one deploy: the move in 20261224165000. Counts only, the log is public.
-      - name: Second account before
-        run: >-
-          npx wrangler d1 execute db --remote --command "
-          SELECT (SELECT count(*) FROM user WHERE id GLOB 'yH44xiYd5o*') AS second_account,
-          (SELECT count(*) FROM account WHERE provider_id = 'google') AS google,
-          (SELECT count(*) FROM account a JOIN user u ON u.id = a.user_id
-          WHERE a.provider_id = 'google' AND u.role = 'admin') AS google_on_admins,
-          (SELECT count(*) FROM user WHERE id GLOB 'hlw5y8TSYU*' AND role = 'admin') AS first_is_admin,
-          (SELECT count(*) FROM application_member WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM member WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM passkey WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM user_api_key WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM linked_identity WHERE user_id GLOB 'yH44xiYd5o*') AS second_holds,
-          (SELECT count(*) FROM oauth_consent WHERE user_id GLOB 'yH44xiYd5o*') AS second_consents"
-
       - name: Migrate
         run: npm run db:migrate-prod
 
@@ -85,22 +69,6 @@ jobs:
 
       - name: Resources after
         run: npx wrangler d1 execute db --remote --command "SELECT identifier, disabled FROM oauth_resource ORDER BY identifier"
-
-      # For one deploy, too.
-      - name: Second account after
-        run: >-
-          npx wrangler d1 execute db --remote --command "
-          SELECT (SELECT count(*) FROM user WHERE id GLOB 'yH44xiYd5o*') AS second_account,
-          (SELECT count(*) FROM account WHERE provider_id = 'google') AS google,
-          (SELECT count(*) FROM account a JOIN user u ON u.id = a.user_id
-          WHERE a.provider_id = 'google' AND u.role = 'admin') AS google_on_admins,
-          (SELECT count(*) FROM user WHERE id GLOB 'hlw5y8TSYU*' AND role = 'admin') AS first_is_admin,
-          (SELECT count(*) FROM application_member WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM member WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM passkey WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM user_api_key WHERE user_id GLOB 'yH44xiYd5o*')
-          + (SELECT count(*) FROM linked_identity WHERE user_id GLOB 'yH44xiYd5o*') AS second_holds,
-          (SELECT count(*) FROM oauth_consent WHERE user_id GLOB 'yH44xiYd5o*') AS second_consents"
 
       # What people connected (Claude…), and how much of it is still in use. The
       # log is public: counts, and no name a stranger's client gave itself.
