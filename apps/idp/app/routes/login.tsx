@@ -6,26 +6,18 @@ import type { Route } from "./+types/login"
 import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
 import { consentClient } from "~/lib/consent.server"
-import { UNNAMED_CLIENT } from "~/lib/client-display"
 import { googleConfigured } from "~/lib/google.server"
 import { langCookie, langOf } from "~/lib/lang"
 import { clientLog } from "~/lib/log"
-import { loginCopy, signInErrorText, type SignInError } from "~/lib/login-copy"
+import { loginCopy, REFUSED, signInErrorText, type SignInError } from "~/lib/login-copy"
+import { getInvitationByToken } from "~/lib/members.server"
 import { safeNext } from "~/lib/next-url"
-import { dropExpiredSignedQuery, LOGIN_QUERY_HEADER, withoutCallbackError } from "~/lib/oauth-query"
+import { destination, dropExpiredSignedQuery, LOGIN_QUERY_HEADER, withoutCallbackError } from "~/lib/oauth-query"
 import { signupPolicy } from "~/lib/signup.server"
 import { wayBack } from "~/lib/way-back.server"
 import { appContext } from "~/context"
-import { AppTiles } from "~/components/app-tiles"
-import { LanguageSwitch } from "~/components/language-switch"
+import { Doorway } from "~/components/doorway"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 
@@ -34,26 +26,34 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 // Mid-OIDC, the plugin sends the user here with the authorize request on the
-// query; name the app, for when that request expires (see oauth-query.ts).
+// query. An invitation, or a request that expired (see oauth-query.ts), has the
+// app's address in `next` instead. Either way, the page is that app's door.
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
   const params = new URL(request.url).searchParams
-  const page = {
+  const { clientId, redirectUri } = destination(params)
+  const asking = params.has("sig")
+  const token = params.get("invite")
+  const [client, policy, back, invitation] = await Promise.all([
+    consentClient(context, clientId, redirectUri),
+    signupPolicy(context, clientId),
+    wayBack(context, clientId, redirectUri),
+    token ? getInvitationByToken(context, token) : null,
+  ])
+  // Without a request, only an app of ours: `next` goes nowhere else.
+  const app = client.own || (asking && client.known) ? client : null
+  return {
     lang: langOf(request),
     google: googleConfigured(context.getAppEnv()),
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
+    wayBack: asking ? back : null,
+    app: app && { name: app.name, icon: app.icon, color: app.color, inviteOnly: policy?.open === false },
+    invitation:
+      invitation && invitation.applicationId === policy?.app && invitation.expiresAt.getTime() > Date.now()
+        ? { by: invitation.invitedBy }
+        : null,
   }
-  if (!params.has("sig")) return { ...page, app: null, wayBack: null }
-
-  const clientId = params.get("client_id")
-  const [client, policy, back] = await Promise.all([
-    consentClient(context, clientId, params.get("redirect_uri")),
-    signupPolicy(context, clientId),
-    wayBack(context, clientId, params.get("redirect_uri")),
-  ])
-  if (client.name === UNNAMED_CLIENT) return { ...page, app: null, wayBack: back }
-  return { ...page, wayBack: back, app: { name: client.name, icon: client.icon, inviteOnly: policy?.open === false } }
 }
 
 /** The language switch, of every sign-in page (components/language-switch.tsx). */
@@ -68,7 +68,7 @@ const CODE_LENGTH = 6
 const BIG = "h-11 text-base"
 
 export default function Login({ loaderData }: Route.ComponentProps) {
-  const { app, lang, google } = loaderData
+  const { app, lang, google, invitation } = loaderData
   const appName = app?.name ?? null
   const t = loginCopy[lang]
   const [searchParams] = useSearchParams()
@@ -83,7 +83,16 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const [expired, setExpired] = useState(false)
 
   const busy = pending !== null
-  const errorText = error && signInErrorText(t, appName, error, error.sending ? t.sendFailed : t.failed)
+  const refused = error?.code === REFUSED
+  const errorText = error && !refused && signInErrorText(t, appName, error, error.sending ? t.sendFailed : t.failed)
+
+  function says() {
+    if (refused) return t.notOnList(appName)
+    if (step === "code") return t.codeSent(email)
+    if (app && invitation) return t.holdInvited(app.name, invitation.by)
+    if (app?.inviteOnly) return t.holdInviteOnly(app.name)
+    return t.hold(appName)
+  }
 
   // An authorize request expires ten minutes after the redirect here, and every
   // auth call carrying it fails from then on. Drop it as soon as it does —
@@ -167,6 +176,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     start("code")
     const { data, error } = await authClient.signIn.emailOtp({ email, otp })
     setPending(null)
+    // The code was right, but not for this app: another email may be.
+    if (error?.code === REFUSED) setStep("email")
     if (error) return setError(error)
     continueAfterSignIn(data)
   }
@@ -204,155 +215,128 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <main id="main" lang={lang} className="flex min-h-screen flex-col items-center justify-center gap-2 p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <AppTiles app={app} />
-          <CardTitle render={<h1 />} className="text-xl">
-            {step === "code" ? t.codeHeading : t.heading(appName)}
-          </CardTitle>
-          <CardDescription>
-            {step === "code" ? (
-              <>
-                {t.codeSent} <span className="text-foreground font-medium break-words">{email}</span>
-              </>
-            ) : app?.inviteOnly ? (
-              t.introInviteOnly(app.name)
-            ) : (
-              t.intro
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {expired ? (
-            <p className="text-muted-foreground text-sm" role="status">
-              {t.expired(appName)}
-            </p>
-          ) : null}
-          {errorText ? (
-            <p className="text-destructive text-sm" role="alert">
-              {errorText}
-            </p>
-          ) : null}
+    <Doorway lang={lang} app={app} pose={step === "code" ? "list" : "stop"} says={says()} refuses={refused}>
+      {expired ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          {t.expired(appName)}
+        </p>
+      ) : null}
+      {errorText ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errorText}
+        </p>
+      ) : null}
 
-          {step === "email" ? (
+      {step === "email" ? (
+        <>
+          {google ? (
             <>
-              {google ? (
-                <>
-                  <Button
-                    onClick={continueWithGoogle}
-                    disabled={busy}
-                    className={`${BIG} gap-2.5 bg-white text-neutral-900 hover:bg-neutral-200`}
-                  >
-                    {pending === "google" ? (
-                      <Loader2 className="size-5 animate-spin" />
-                    ) : (
-                      <img src="/google.svg" alt="" className="size-5" />
-                    )}
-                    {t.google}
-                  </Button>
-                  <div aria-hidden="true" className="flex items-center gap-3">
-                    <div className="bg-border h-px flex-1" />
-                    <span className="text-muted-foreground text-xs">{t.or}</span>
-                    <div className="bg-border h-px flex-1" />
-                  </div>
-                </>
-              ) : null}
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void sendCode()
-                }}
-                className="flex flex-col gap-3"
+              <Button
+                onClick={continueWithGoogle}
+                disabled={busy}
+                className={`${BIG} gap-2.5 bg-white text-neutral-900 hover:bg-neutral-200`}
               >
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="email">{t.email}</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email webauthn"
-                    placeholder={t.emailPlaceholder}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    disabled={busy}
-                    className="h-11"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  variant={google ? "outline" : "default"}
-                  disabled={busy || !email}
-                  className={BIG}
-                >
-                  {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
-                  {t.sendCode}
-                </Button>
-              </form>
-
-              <Button variant="ghost" onClick={signInWithPasskey} disabled={busy} className={BIG}>
-                {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : null}
-                {t.passkey}
+                {pending === "google" ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : (
+                  <img src="/google.svg" alt="" className="size-5" />
+                )}
+                {t.google}
               </Button>
+              <div aria-hidden="true" className="flex items-center gap-3">
+                <div className="bg-border h-px flex-1" />
+                <span className="text-muted-foreground text-xs">{t.or}</span>
+                <div className="bg-border h-px flex-1" />
+              </div>
             </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void verifyCode(code)
-              }}
-              className="flex flex-col gap-3"
-            >
-              <Label htmlFor="code">{t.code}</Label>
+          ) : null}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void sendCode()
+            }}
+            className="flex flex-col gap-3"
+          >
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="email">{t.email}</Label>
               <Input
-                id="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => {
-                  const digits = e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH)
-                  setCode(digits)
-                  if (digits.length === CODE_LENGTH && digits !== code) void verifyCode(digits)
-                }}
+                id="email"
+                type="email"
+                autoComplete="email webauthn"
+                placeholder={t.emailPlaceholder}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
                 disabled={busy}
-                autoFocus
-                className="h-14 text-center font-mono text-2xl indent-[0.4em] tracking-[0.4em] md:text-2xl"
+                className="h-11"
               />
-              <Button type="submit" disabled={busy || code.length < CODE_LENGTH} className={BIG}>
-                {pending === "code" ? <Loader2 className="size-4 animate-spin" /> : null}
-                {t.heading(appName)}
-              </Button>
-              {resent ? (
-                <p className="text-muted-foreground text-center text-sm" role="status">
-                  {t.resent}
-                </p>
-              ) : null}
-              <Button type="button" variant="ghost" disabled={busy} onClick={sendCode} className={BIG}>
-                {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
-                {t.resend}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setStep("email")
-                  setCode("")
-                  setResent(false)
-                  setError(null)
-                }}
-                className={BIG}
-              >
-                {t.otherEmail}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+            </div>
+            <Button type="submit" variant={google ? "outline" : "default"} disabled={busy || !email} className={BIG}>
+              {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
+              {t.sendCode}
+            </Button>
+          </form>
 
-      <LanguageSwitch lang={lang} />
-    </main>
+          <Button variant="ghost" onClick={signInWithPasskey} disabled={busy} className={BIG}>
+            {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : null}
+            {t.passkey}
+          </Button>
+          {invitation || app?.inviteOnly ? null : (
+            <p className="text-muted-foreground text-center text-sm">{t.firstTime}</p>
+          )}
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void verifyCode(code)
+          }}
+          className="flex flex-col gap-3"
+        >
+          <Label htmlFor="code">{t.code}</Label>
+          <Input
+            id="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH)
+              setCode(digits)
+              if (digits.length === CODE_LENGTH && digits !== code) void verifyCode(digits)
+            }}
+            required
+            disabled={busy}
+            autoFocus
+            className="h-14 text-center font-mono text-2xl indent-[0.4em] tracking-[0.4em] md:text-2xl"
+          />
+          <Button type="submit" disabled={busy || code.length < CODE_LENGTH} className={BIG}>
+            {pending === "code" ? <Loader2 className="size-4 animate-spin" /> : null}
+            {t.enter(appName)}
+          </Button>
+          <p className="text-muted-foreground text-center text-sm" role="status">
+            {resent ? t.resent : t.spam}
+          </p>
+          <Button type="button" variant="ghost" disabled={busy} onClick={sendCode} className={BIG}>
+            {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
+            {t.resend}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setStep("email")
+              setCode("")
+              setResent(false)
+              setError(null)
+            }}
+            className={BIG}
+          >
+            {t.otherEmail}
+          </Button>
+        </form>
+      )}
+    </Doorway>
   )
 }

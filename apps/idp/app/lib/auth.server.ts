@@ -11,11 +11,11 @@ import { oauthProvider } from "@better-auth/oauth-provider"
 import { Resend } from "resend"
 
 import * as schema from "../db/schema"
-import { applicationName } from "./admin.server"
 import { BRAND } from "./brand"
 import { accessTokenClaimsFor, customClaimsFor, pictureClaimFor } from "./claims.server"
 import { hashClientSecret } from "./client-secret.server"
-import { codeEmail } from "./emails"
+import { destinationApp } from "./consent.server"
+import { codeEmail, sender } from "./emails"
 import { reportError } from "./error-reporting.server"
 import { googleConfigured, validateGoogleUser } from "./google.server"
 import { linkVerifiedIdentity } from "./identities.server"
@@ -310,11 +310,12 @@ export function createAuthService(
           // Only ever a query on our own page, which checks it like /login does.
           const pageQuery = ctx?.headers?.get(LOGIN_QUERY_HEADER)
           const link = `${url.origin}/login/verify?${signInLinkQuery({ email, code: otp, pageQuery })}`
+          // Only our own applications: a client names itself when it registers,
+          // and this email reaches whoever is typed on the page.
+          const app = (await destinationApp(context, pageQuery ?? ""))?.name ?? null
           const { subject, html } = codeEmail({
             lang: ctx?.headers ? langOf({ headers: ctx.headers }) : "en",
-            // Only our own applications: a client names itself when it registers,
-            // and this email reaches whoever is typed on the page.
-            app: await applicationName(context, new URLSearchParams(pageQuery ?? "").get("client_id")),
+            app,
             code: otp,
             link,
           })
@@ -326,7 +327,7 @@ export function createAuthService(
           }
 
           const resend = new Resend(env.RESEND_TOKEN)
-          await resend.emails.send({ from: env.EMAIL_FROM, to: email, subject, html })
+          await resend.emails.send({ from: sender(env.EMAIL_FROM, app), to: email, subject, html })
         },
       }),
       passkey({

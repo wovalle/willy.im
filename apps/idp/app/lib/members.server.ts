@@ -4,7 +4,7 @@ import { Resend } from "resend"
 import * as schema from "../db/schema"
 import { getApplicationByApp } from "./admin.server"
 import { clientDisplayName } from "./client-display"
-import { inviteEmail } from "./emails"
+import { inviteEmail, sender } from "./emails"
 import type { BaseServiceContext } from "./services"
 
 /** Normalize an email for storage and matching (the invite↔user join key). */
@@ -22,14 +22,15 @@ export async function resolveUserByEmail(ctx: BaseServiceContext, email: string)
   return u ?? null
 }
 
-/** Look up an invitation by its accept-link token (for the branded landing). */
+/** An invitation by its link's token, with the name of whoever sent it; null for a key, or no name. */
 export async function getInvitationByToken(ctx: BaseServiceContext, token: string) {
-  const [inv] = await ctx.db
-    .select()
+  const [row] = await ctx.db
+    .select({ invitation: schema.applicationInvitation, invitedBy: schema.user.name })
     .from(schema.applicationInvitation)
+    .leftJoin(schema.user, eq(schema.user.id, schema.applicationInvitation.invitedByUserId))
     .where(eq(schema.applicationInvitation.token, token))
     .limit(1)
-  return inv ?? null
+  return row ? { ...row.invitation, invitedBy: row.invitedBy?.trim() || null } : null
 }
 
 /**
@@ -80,9 +81,13 @@ export async function sendInviteEmail(
 ) {
   const env = ctx.getAppEnv()
   const link = `${args.origin}/invite/accept?token=${encodeURIComponent(args.token)}`
+  const [application, invitation] = await Promise.all([
+    getApplicationByApp(ctx, args.app),
+    getInvitationByToken(ctx, args.token),
+  ])
   // By the name people know it by, not its key.
-  const application = await getApplicationByApp(ctx, args.app)
-  const { subject, html } = inviteEmail({ app: application ? clientDisplayName(application) : args.app, link })
+  const app = application ? clientDisplayName(application) : args.app
+  const { subject, html } = inviteEmail({ app, invitedBy: invitation?.invitedBy ?? null, link })
 
   if (env.APP_ENV !== "production" || !env.RESEND_TOKEN) {
     ctx.logger.info(`[invite] accept link for ${args.email}: ${link}`)
@@ -90,5 +95,5 @@ export async function sendInviteEmail(
   }
 
   const resend = new Resend(env.RESEND_TOKEN)
-  await resend.emails.send({ from: env.EMAIL_FROM, to: args.email, subject, html })
+  await resend.emails.send({ from: sender(env.EMAIL_FROM, app), to: args.email, subject, html })
 }

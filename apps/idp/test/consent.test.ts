@@ -68,13 +68,27 @@ describe("consent screen", () => {
       redirect_uri: "https://invoices.acme.test/auth/callback",
     })
 
-    expect(loaderData.client).toEqual({ name: "Acme Invoices", host: "invoices.acme.test", icon: null })
+    expect(loaderData.client).toMatchObject({ name: "Acme Invoices", host: "invoices.acme.test", icon: null })
     expect(html).toContain("Acme Invoices")
     expect(html).toContain("invoices.acme.test")
     expect(html).toContain("Your email")
     expect(html).toContain("ana@example.com")
     expect(html).toContain("You&#x27;ll go back to invoices.acme.test")
     expect(html.replace(/<[^>]*>/g, " ")).not.toContain(clientId)
+  })
+
+  it("explains more the first time than to someone it knows", async () => {
+    const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink" })
+    const first = await render({ client_id: clientId })
+    expect(first.text).toContain("All set, Ana. Ink will know this about you. Shall I open?")
+    expect(first.text).toContain("Next time, come with this same email.")
+
+    await createUser(h.ctx, ANA)
+    const other = await createApplication(h.ctx, { app: "kasso" })
+    await h.ctx.db.insert(schema.oauthConsent).values({ id: "c", clientId: other.clientId, userId: ANA.id, scopes: [] })
+    const known = await render({ client_id: clientId })
+    expect(known.text).toContain("Hi, Ana. I know you already.")
+    expect(known.text).not.toContain("Next time")
   })
 
   it("names a nameless client (dynamic registration, e.g. claude.ai) by its host", async () => {
@@ -143,7 +157,7 @@ describe("consent screen", () => {
 
   it("never echoes an unknown client_id back", async () => {
     const { loaderData, html } = await render({ client_id: "11111111-2222-3333-4444-555555555555" })
-    expect(loaderData.client).toEqual({ name: "An application", host: null, icon: null })
+    expect(loaderData.client).toMatchObject({ name: "An application", host: null, icon: null, own: false })
     expect(html.replace(/<[^>]*>/g, " ")).not.toContain("11111111-2222-3333-4444-555555555555")
   })
 
@@ -153,7 +167,7 @@ describe("consent screen", () => {
       icon: "https://acme.test/logo.png",
       redirectUris: ["https://acme.test/cb"],
     })
-    expect((await render({ client_id: https })).html).toContain('src="https://acme.test/logo.png"')
+    expect((await render({ client_id: https })).html).toContain('href="https://acme.test/logo.png"')
 
     const insecure = await seedClient({
       name: "Acme",
@@ -183,7 +197,8 @@ describe("consent for an app, and for Claude", () => {
     await h.ctx.db.update(schema.oauthClient).set({
       metadata: { ...(row!.metadata as object), resources: ["https://bender.test/mcp"] },
     })
-    const opens = (clientId: string | null, ...resources: string[]) => openedApps(h.ctx, clientId, resources)
+    const opens = async (clientId: string | null, ...resources: string[]) =>
+      (await openedApps(h.ctx, clientId, resources)).map((app) => app.name)
 
     expect(await opens("claude", "https://bender.test/mcp")).toEqual(["Bender"])
     // Its own resource, nothing new.
@@ -206,46 +221,28 @@ describe("clientDisplayName (console list, app header, invite page)", () => {
   })
 })
 
-describe("invite page", () => {
+describe("an invitation's link", () => {
   let h: TestHarness
   beforeEach(() => {
     h = createTestHarness()
   })
   afterEach(() => h.close())
 
-  it("names the app by its registered name, not its key", async () => {
-    await createApplication(h.ctx, { app: "acme", name: "Acme Invoices" })
-    await h.ctx.db.insert(schema.applicationInvitation).values({
+  const invite = (expiresIn = 86_400_000) =>
+    h.ctx.db.insert(schema.applicationInvitation).values({
       applicationId: "acme",
       email: "friend@example.com",
       token: "tok",
-      expiresAt: new Date(Date.now() + 86_400_000),
+      expiresAt: new Date(Date.now() + expiresIn),
     })
-    const auth = { api: { getSession: async () => null } } as unknown as AuthService
-    const data = await inviteAccept.loader({
-      request: new Request("https://idp.willy.im/invite/accept?token=tok"),
-      context: routerContext({ ...h.ctx, services: { auth } }),
-    } as never)
-    expect(data).toMatchObject({ state: "ready", app: "Acme Invoices" })
-  })
 
-  it("ends in the app that invited them, signed in or not", async () => {
-    const { clientId } = await createApplication(h.ctx, {
-      app: "acme",
-      redirectUris: ["https://acme.test/auth/callback"],
-    })
-    await h.ctx.db.insert(schema.applicationInvitation).values({
-      applicationId: "acme",
-      email: "friend@example.com",
-      token: "tok",
-      expiresAt: new Date(Date.now() + 86_400_000),
-    })
-    const into = `/continue?client_id=${clientId}`
-    const open = (user: { id: string; email: string } | null) => {
-      const auth = {
-        api: { getSession: async () => (user ? { user, session: { impersonatedBy: null } } : null) },
-      } as unknown as AuthService
-      return inviteAccept.loader({
+  /** Where the link leads, or what the page says when it leads nowhere. */
+  const open = async (user: { id: string; email: string } | null = null) => {
+    const auth = {
+      api: { getSession: async () => (user ? { user, session: { impersonatedBy: null } } : null) },
+    } as unknown as AuthService
+    const answer: unknown = await inviteAccept
+      .loader({
         request: new Request("https://idp.willy.im/invite/accept?token=tok"),
         context: routerContext({
           ...h.ctx,
@@ -253,17 +250,33 @@ describe("invite page", () => {
           cloudflare: { ctx: { waitUntil: (p: Promise<unknown>) => void p.catch(() => {}) } },
         }),
       } as never)
-    }
+      .catch((e: unknown) => e)
+    return answer instanceof Response ? answer.headers.get("location")! : (answer as { state: string }).state
+  }
 
-    const page = await open(null)
-    if (page.state !== "ready") throw new Error(page.state)
-    const login = new URL(page.login, "https://idp.willy.im")
-    expect(login.searchParams.get("email")).toBe("friend@example.com")
-    expect(login.searchParams.get("next")).toBe(into)
+  it("ends in the app that invited them, signed in or not", async () => {
+    const { clientId } = await createApplication(h.ctx, {
+      app: "acme",
+      redirectUris: ["https://acme.test/auth/callback"],
+    })
+    await invite()
+    const into = `/continue?client_id=${clientId}`
 
     const friend = await createUser(h.ctx, { email: "friend@example.com" })
-    const answer: unknown = await open(friend).catch((e: unknown) => e)
-    expect((answer as Response).headers.get("location")).toBe(into)
+    const stranger = await createUser(h.ctx, { email: "stranger@example.com" })
+    for (const user of [null, stranger]) {
+      const login = new URL(await open(user), "https://idp.willy.im")
+      expect(login.pathname).toBe("/login")
+      expect(Object.fromEntries(login.searchParams)).toEqual({ email: "friend@example.com", next: into, invite: "tok" })
+    }
+
+    expect(await open(friend)).toBe(into)
     expect(await h.ctx.db.select().from(schema.applicationMember)).toHaveLength(1)
+  })
+
+  it("says so when it no longer works", async () => {
+    expect(await open()).toBe("invalid")
+    await invite(-1000)
+    expect(await open()).toBe("expired")
   })
 })

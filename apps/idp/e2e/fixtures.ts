@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { test as base, expect, type Page } from "@playwright/test"
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test"
 
 import type { Lang } from "~/lib/lang"
 import { loginCopy, type LoginCopy } from "~/lib/login-copy"
@@ -24,17 +24,25 @@ export const test = base.extend<Options & Fixtures>({
       const path = `${import.meta.dirname}/screenshots/${lang}/${name}.png`
       await page.screenshot({ path, fullPage: true, animations: "disabled" })
     }),
-  // Nothing leaves this machine: Google and Claude are a blank page.
   context: async ({ context }, use) => {
-    await context.route(
-      (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
-      (route) => route.fulfill({ contentType: "text/html", body: "" }),
-    )
+    await offline(context)
     await use(context)
   },
 })
 
 export { expect }
+
+/** Nothing leaves this machine: Google and Claude are a blank page, and the apps' icons are public/icons. */
+export async function offline(context: BrowserContext) {
+  await context.route(
+    (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
+    (route) => {
+      const { hostname, pathname } = new URL(route.request().url())
+      if (hostname === "idp.willy.im") return route.fulfill({ path: `${import.meta.dirname}/../public${pathname}` })
+      return route.fulfill({ contentType: "text/html", body: "" })
+    },
+  )
+}
 
 /** Waits for a page of the IdP by its heading, and for React to answer its buttons. */
 export async function onPage(page: Page, heading: string) {

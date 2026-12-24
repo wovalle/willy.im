@@ -5,16 +5,14 @@ import { Loader2 } from "lucide-react"
 import type { Route } from "./+types/consent"
 import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
-import { consentClient, openedApps } from "~/lib/consent.server"
+import { consentClient, hasConsented, openedApps } from "~/lib/consent.server"
 import { langOf } from "~/lib/lang"
 import { loginCopy, signInErrorText } from "~/lib/login-copy"
 import { signedQueryExpired } from "~/lib/oauth-query"
 import { wayBack } from "~/lib/way-back.server"
-import { AppTiles } from "~/components/app-tiles"
 import { Avatar } from "~/components/avatar"
-import { LanguageSwitch } from "~/components/language-switch"
+import { Doorway } from "~/components/doorway"
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -32,16 +30,19 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
 
   const clientId = params.get("client_id")
   const redirectUri = params.get("redirect_uri")
-  const [client, opens, back] = await Promise.all([
+  const [client, opens, back, known] = await Promise.all([
     consentClient(context, clientId, redirectUri),
     openedApps(context, clientId, params.getAll("resource")),
     wayBack(context, clientId, redirectUri),
+    hasConsented(context, session.user.id),
   ])
   return {
     lang: langOf(request),
     client,
     opens,
     wayBack: back,
+    // Someone who has been through here before.
+    known,
     scopes: (params.get("scope") ?? "").split(/\s+/).filter(Boolean),
     user: {
       id: session.user.id,
@@ -60,7 +61,7 @@ const BIG = "h-11 w-full text-base"
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/
 
 export default function Consent({ loaderData }: Route.ComponentProps) {
-  const { lang, client, opens, scopes, user, login } = loaderData
+  const { lang, client, opens, known, scopes, user, login } = loaderData
   const t = loginCopy[lang]
   const [pending, setPending] = useState<null | "accept" | "deny">(null)
   const [error, setError] = useState<string | null>(null)
@@ -101,81 +102,80 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
     ...(sharesEmail ? [{ label: t.shareEmail, value: user.email }] : []),
     ...(sharesName ? [{ label: t.sharePicture, value: t.fromAccount }] : []),
   ]
-  const opened = new Intl.ListFormat(lang).format(opens)
+  const opened = new Intl.ListFormat(lang).format(opens.map((app) => app.name))
   const alsoKnows = sharesName && sharesEmail ? t.what.both : sharesName ? t.what.name : t.what.email
 
   return (
-    <main id="main" lang={lang} className="flex min-h-screen flex-col items-center justify-center gap-2 p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <AppTiles app={client} />
-          <CardTitle render={<h1 />} className="text-xl">
-            {opened ? t.connectHeading(client.name, opened) : t.consentHeading(client.name)}
-          </CardTitle>
-          <CardDescription>
-            {opened ? (
-              <>
-                {t.connectFrom} <span className="text-foreground font-medium">{from}</span>
-              </>
-            ) : shared.length > 0 ? (
-              t.consentIntro(client.name)
-            ) : (
-              t.consentOnlyYou(client.name)
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {opened ? (
-            <>
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
-                <p className="font-medium">{t.connectAsYou(opened)}</p>
-                <p className="text-muted-foreground mt-1">
-                  {scopes.includes("offline_access") ? t.connectReachAway : t.connectReach}
-                </p>
-              </div>
-              {shared.length > 0 ? <p className="text-muted-foreground">{t.connectAlso(alsoKnows)}</p> : null}
-            </>
-          ) : shared.length > 0 ? (
-            <dl className="flex flex-col gap-2">
-              {shared.map(({ label, value }) => (
-                <div key={label} className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground shrink-0">{label}</dt>
-                  <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-
-          <div className="flex items-center gap-3 rounded-lg border p-3">
-            <Avatar userId={user.id} src={user.image} size={32} />
-            <div className="min-w-0 flex-1">
-              {user.name ? <p className="truncate font-medium">{user.name}</p> : null}
-              <p className="text-muted-foreground truncate">{user.email}</p>
-            </div>
-            <a href={login} className="shrink-0 py-2 underline underline-offset-4">
-              {t.changeAccount}
-            </a>
-          </div>
-
-          {error ? (
-            <p className="text-destructive" role="alert">
-              {error}
+    <Doorway
+      lang={lang}
+      // What opens, when it's Claude asking for one of the apps.
+      app={opens.length === 1 ? opens[0] : client}
+      pose={opened ? "list" : "open"}
+      says={
+        opened
+          ? t.connectHeading(client.name, opened)
+          : t.consentHeading(client.name, user.name, known, shared.length > 0)
+      }
+    >
+      {opened ? (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {t.connectFrom} <span className="text-foreground font-medium">{from}</span>
+          </p>
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+            <p className="font-medium">{t.connectAsYou(opened)}</p>
+            <p className="text-muted-foreground mt-1">
+              {scopes.includes("offline_access") ? t.connectReachAway : t.connectReach}
             </p>
+          </div>
+          {shared.length > 0 ? (
+            <p className="text-muted-foreground text-sm">{t.connectAlso(alsoKnows)}</p>
           ) : null}
-        </CardContent>
-        <CardFooter className="flex flex-col gap-2">
-          <Button className={BIG} onClick={() => decide(true)} disabled={!!pending}>
-            {pending === "accept" ? <Loader2 className="size-4 animate-spin" /> : null}
-            {opened ? t.connect(client.name) : t.allow}
-          </Button>
-          <Button variant="ghost" className={BIG} onClick={() => decide(false)} disabled={!!pending}>
-            {pending === "deny" ? <Loader2 className="size-4 animate-spin" /> : null}
-            {t.cancel}
-          </Button>
-          {!opened && client.host ? <p className="text-muted-foreground text-xs">{t.back(client.host)}</p> : null}
-        </CardFooter>
-      </Card>
-      <LanguageSwitch lang={lang} />
-    </main>
+        </>
+      ) : shared.length > 0 ? (
+        <dl className="flex flex-col gap-2 text-sm">
+          {shared.map(({ label, value }) => (
+            <div key={label} className="flex justify-between gap-4">
+              <dt className="text-muted-foreground shrink-0">{label}</dt>
+              <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      <div className="flex items-center gap-3 rounded-lg border p-3 text-sm">
+        <Avatar userId={user.id} src={user.image} size={32} />
+        <div className="min-w-0 flex-1">
+          {user.name ? <p className="truncate font-medium">{user.name}</p> : null}
+          <p className="text-muted-foreground truncate">{user.email}</p>
+        </div>
+        <a href={login} className="shrink-0 py-2 underline underline-offset-4">
+          {t.changeAccount(user.name)}
+        </a>
+      </div>
+
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <Button className={BIG} onClick={() => decide(true)} disabled={!!pending}>
+          {pending === "accept" ? <Loader2 className="size-4 animate-spin" /> : null}
+          {opened ? t.connect(client.name) : t.enter(client.name)}
+        </Button>
+        <Button variant="ghost" className={BIG} onClick={() => decide(false)} disabled={!!pending}>
+          {pending === "deny" ? <Loader2 className="size-4 animate-spin" /> : null}
+          {t.cancel}
+        </Button>
+      </div>
+      {!client.own && !opened && client.host ? (
+        <p className="text-muted-foreground text-center text-xs">{t.back(client.host)}</p>
+      ) : null}
+      {client.own && !opened && !known ? (
+        <p className="text-muted-foreground text-center text-sm">{t.sameEmail}</p>
+      ) : null}
+    </Doorway>
   )
 }

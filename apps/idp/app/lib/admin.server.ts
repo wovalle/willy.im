@@ -1,8 +1,7 @@
 import { desc, eq } from "drizzle-orm"
 
 import * as schema from "../db/schema"
-import { clientDisplayName } from "./client-display"
-import { parseAppMetadata, type ResourceTypeDecl, unwrapJson as unwrap } from "./metadata"
+import { parseAppMetadata, type AppConfig, type ResourceTypeDecl, unwrapJson as unwrap } from "./metadata"
 import type { AppCatalog } from "./scopes.server"
 import type { BaseServiceContext } from "./services"
 
@@ -14,6 +13,10 @@ function coerceUriList(v: unknown): string[] {
 export type ApplicationSummary = {
   clientId: string
   name: string | null
+  icon: string | null
+  color: string | null
+  /** What it is called at other addresses. */
+  sites: AppConfig["sites"]
   app: string | null
   allowSignup: boolean
   permissions: string[]
@@ -36,6 +39,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
     .select({
       clientId: schema.oauthClient.clientId,
       name: schema.oauthClient.name,
+      icon: schema.oauthClient.icon,
       metadata: schema.oauthClient.metadata,
       redirectUris: schema.oauthClient.redirectUris,
       clientDiscoveryId: schema.oauthClient.clientDiscoveryId,
@@ -51,6 +55,9 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
     return {
       clientId: r.clientId,
       name: r.name,
+      icon: r.icon,
+      color: meta.color,
+      sites: meta.sites,
       app: meta.app,
       allowSignup: meta.allow_signup,
       permissions: meta.permissions,
@@ -85,12 +92,6 @@ export async function getApplicationByApp(
 ): Promise<ApplicationSummary | null> {
   const all = await listApplications(ctx)
   return all.find((a) => a.app === app) ?? null
-}
-
-/** What people call the application behind `clientId`; null for a client that isn't one of ours. */
-export async function applicationName(ctx: BaseServiceContext, clientId: string | null): Promise<string | null> {
-  const application = clientId ? await getApplication(ctx, clientId) : null
-  return application?.app ? clientDisplayName(application) : null
 }
 
 /** The two halves of an app's product catalog, as the scope checks read them. */
