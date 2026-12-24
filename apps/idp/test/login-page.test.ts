@@ -8,7 +8,7 @@ import { loginCopy, signInErrorText } from "../app/lib/login-copy"
 import { withoutCallbackError } from "../app/lib/oauth-query"
 import * as login from "../app/routes/login"
 import * as schema from "../app/db/schema"
-import { createApplication, createUser } from "./helpers/fixtures"
+import { createApplication, createUser, LOGO } from "./helpers/fixtures"
 import { createTestHarness, routerContext, type TestHarness } from "./helpers/harness"
 
 const KEYS = { GOOGLE_CLIENT_ID: "google-client", GOOGLE_CLIENT_SECRET: "google-secret" }
@@ -58,19 +58,19 @@ describe("sign-in page", () => {
     expect(html).not.toContain("First time?")
   })
 
-  it("shows the app's own icon and color on its door", async () => {
+  it("shows the app's own logo and color on its door", async () => {
     h = createTestHarness()
     const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink", allowSignup: true, color: "#2447c4" })
-    await h.ctx.db.update(schema.oauthClient).set({ icon: "https://ink.test/icon.svg" })
+    await h.ctx.db.update(schema.oauthClient).set({ icon: LOGO })
     const html = await render(`/login?client_id=${clientId}&sig=x&exp=9999999999`)
-    expect(html).toContain('href="https://ink.test/icon.svg"')
+    expect(html).toContain(`href="data:image/svg+xml,${encodeURIComponent(LOGO)}"`)
     expect(html).toContain('fill="#2447c4"')
   })
 
   it("calls an app by its other name at that address", async () => {
     h = createTestHarness()
     const redirectUris = ["https://bender.test/callback", "https://ink.test/callback"]
-    const sites = [{ host: "ink.test", name: "Ink", icon: null, color: null }]
+    const sites = [{ host: "ink.test", name: "Ink", logo: null, color: null }]
     const { clientId } = await createApplication(h.ctx, { app: "bender", name: "Bender", redirectUris, sites })
     const at = (uri: string) => render(`/login?${new URLSearchParams({ client_id: clientId, redirect_uri: uri, sig: "x" })}`)
     expect(await at(redirectUris[0]!)).toContain("Bender is invite-only")

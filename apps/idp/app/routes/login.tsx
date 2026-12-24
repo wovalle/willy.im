@@ -48,7 +48,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
     wayBack: asking ? back : null,
-    app: app && { name: app.name, icon: app.icon, color: app.color, inviteOnly: policy?.open === false },
+    app: app && { name: app.name, logo: app.logo, color: app.color, inviteOnly: policy?.open === false },
     invitation:
       invitation && invitation.applicationId === policy?.app && invitation.expiresAt.getTime() > Date.now()
         ? { by: invitation.invitedBy }

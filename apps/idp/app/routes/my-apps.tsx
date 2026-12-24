@@ -80,8 +80,8 @@ export default function MyApps({ loaderData }: Route.ComponentProps) {
                   className="bg-secondary flex size-16 items-center justify-center rounded-2xl text-2xl font-semibold text-white"
                   style={{ backgroundColor: app.color ?? undefined }}
                 >
-                  {app.icon ? (
-                    <img src={app.icon} alt="" referrerPolicy="no-referrer" className="size-10 object-contain" />
+                  {app.logo ? (
+                    <img src={app.logo} alt="" referrerPolicy="no-referrer" className="size-10 object-contain" />
                   ) : (
                     app.name[0].toUpperCase()
                   )}

@@ -139,12 +139,32 @@ their request or start over from where they came.
 
 People enter an app, and Guachi is the guard who checks them at its door. So every
 sign-in page is that door (`app/components/doorway.tsx`), painted in the app's color
-with its icon and name in white, and the guard, whose line is the page's heading. Both
-are set per app in the console or with `applications.update`: `icon` is only the mark,
-light and with no background, and `color` is dark enough to read white on it. An app
-with another name at another address, like Ink in Bender, lists it in `sites`. The
-icons of the willy.im apps are in `public/icons/`. The guard moves (`app/app.css`),
-except for people whose device asks for less motion.
+with its logo and name in white, and the guard, whose line is the page's heading. The
+guard moves (`app/app.css`), except for people whose device asks for less motion.
+
+The name, `logo` and `color` are part of the app's registration, like its redirect
+URIs: given to `applications.register`, or in the console, and changed by the app with
+its own key when they change.
+
+```ts
+await api.call("applications.update", { logo: await readFile("logo.svg", "utf8") }, { app: "invoices" })
+```
+
+`logo` is the SVG itself, not its address, so an app can register before it is
+deployed and its door never waits for it. It is only the mark, light and with no
+background, and `color` is dark enough to read white on it. The IdP refuses anything
+that isn't an SVG that stands by itself, keeps the logo it had, and only ever draws it
+as an image, where an SVG can't run scripts. An app with another name at another
+address, like Ink in Bender, lists it in `sites`. Without a logo, the door shows the
+first letter of the name. Clients that registered themselves (Claude) never get one:
+anyone could register with someone else's.
+
+Whoever doesn't hold the app's key changes them with the `set-app-look.yml` workflow,
+which writes the same registration and deploys nothing:
+
+```bash
+gh workflow run set-app-look.yml -R wovalle/willy.im -f app=invoices -f logo="$(cat logo.svg)"
+```
 
 Whoever comes on the way to no app, and isn't an admin, gets the doors that open for
 them: `/apps`.

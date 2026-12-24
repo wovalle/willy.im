@@ -69,11 +69,20 @@ export const ResourceListSchema = z.object({ resources: z.array(ResourceInstance
 /** `#rrggbb`. */
 export const COLOR_RE = /^#[0-9a-f]{6}$/i
 
-const icon = z
+/** The most an app's logo may weigh, in characters. */
+export const LOGO_MAX = 16_384
+
+const logo = z
   .string()
-  .regex(/^https:\/\//, "an https URL")
+  .trim()
+  .max(LOGO_MAX)
+  .regex(/^<(svg\s|\?xml|!--|!doctype svg)/i, "an SVG: the file itself, not its address")
+  .endsWith("</svg>")
+  // Without it, a browser doesn't draw the file as an image.
+  .includes('xmlns="http://www.w3.org/2000/svg"')
+  .refine((svg) => !/<script|\son[a-z]+\s*=|href\s*=\s*["']\s*(https?:)?\/\//i.test(svg), "an SVG with no scripts or links to other files")
   .nullable()
-  .describe("The app's mark, https: light, on a transparent background, since it goes on `color`")
+  .describe("The app's mark, as the text of an SVG file: light, on a transparent background, since it goes on `color`")
 const color = z
   .string()
   .regex(COLOR_RE, "a color like #2447c4")
@@ -84,14 +93,15 @@ const color = z
 export const AppSiteSchema = z.object({
   host: z.string().min(1).describe("Host of one of its redirect URIs, e.g. ink.willy.im"),
   name: z.string().min(1),
-  icon: icon.default(null),
+  logo: z.string().nullable().default(null),
   color: color.default(null),
 })
+const AppSiteInput = AppSiteSchema.extend({ logo: logo.default(null) })
 
 export const ApplicationSchema = z.object({
   clientId: z.string(),
   name: z.string().nullable(),
-  icon: z.string().nullable(),
+  logo: z.string().nullable().describe("Its mark, as the text of an SVG file"),
   color: z.string().nullable(),
   sites: z.array(AppSiteSchema).describe("Its other names, by address"),
   app: z.string().nullable().describe("Application key; consumer workspace claims are filtered by this"),
@@ -166,6 +176,8 @@ export const CreateApplicationInput = z.object({
     .regex(/^[a-z0-9][a-z0-9-]*$/, "lowercase letters, numbers and dashes only")
     .describe("Stable application key — the join key for members, workspaces and keys"),
   redirectUris: z.array(z.string().min(1)).min(1),
+  logo: logo.optional(),
+  color: color.optional(),
   firstAdminUserId: z
     .string()
     .nullable()
@@ -183,10 +195,10 @@ export const ApplicationCreatedSchema = z.object({
 /** Partial update of an application. Omitted fields are left alone. */
 export const UpdateApplicationInput = z.object({
   name: z.string().min(1).optional(),
-  icon: icon.optional(),
+  logo: logo.optional(),
   color: color.optional(),
   sites: z
-    .array(AppSiteSchema)
+    .array(AppSiteInput)
     .optional()
     .describe("Replace its other names, for an app that is something else at another address"),
   redirectUris: z.array(z.string().min(1)).min(1).optional(),

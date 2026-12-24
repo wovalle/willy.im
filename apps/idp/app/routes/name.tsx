@@ -37,7 +37,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   return {
     lang: langOf(request),
     name: session.user.name?.trim() || null,
-    app: client.known ? { name: client.name, icon: client.icon, color: client.color } : null,
+    app: client.known ? { name: client.name, logo: client.logo, color: client.color } : null,
     wayBack: await wayBack(context, url.searchParams.get("client_id"), url.searchParams.get("redirect_uri")),
   }
 }

@@ -38,6 +38,9 @@ export async function createUser(
   return { id, email: input.email.trim().toLowerCase(), emailVerified: true }
 }
 
+/** The text of an SVG file, as an app registers it. */
+export const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path fill="#fff" d="M0 0h8v8H0z"/></svg>'
+
 /**
  * Registers an OAuth client tagged with `metadata.app` — the application key
  * everything else (members, workspaces, keys, claims) is scoped by.

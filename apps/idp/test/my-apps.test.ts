@@ -29,7 +29,7 @@ describe("appsOf", () => {
     await member("luchy")
     await consent(kasso.clientId)
     expect(await appsOf(h.ctx, ana)).toEqual([
-      { name: "Kasso", icon: null, color: "#6a1f55", href: `/continue?client_id=${kasso.clientId}` },
+      { name: "Kasso", logo: null, color: "#6a1f55", href: `/continue?client_id=${kasso.clientId}` },
       expect.objectContaining({ name: "Luchy" }),
     ])
   })
@@ -53,8 +53,8 @@ describe("appsOf", () => {
       name: "Bender",
       redirectUris,
       sites: [
-        { host: "ink.test", name: "Ink", icon: null, color: null },
-        { host: "gone.test", name: "Gone", icon: null, color: null },
+        { host: "ink.test", name: "Ink", logo: null, color: null },
+        { host: "gone.test", name: "Gone", logo: null, color: null },
       ],
     })
     await consent(clientId)

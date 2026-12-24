@@ -5,7 +5,7 @@ import { ChevronRight, Loader2, Plus } from "lucide-react"
 import type { Route } from "./+types/applications"
 import { clientDisplayName, UNNAMED_CLIENT } from "~/lib/client-display"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
-import { parseUriList } from "~/lib/validate"
+import { fileText, parseUriList } from "~/lib/validate"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
@@ -39,13 +39,15 @@ export async function action({ request, context: router }: Route.ActionArgs) {
   const name = String(form.get("name") ?? "").trim()
   const app = String(form.get("app") ?? "").trim()
   const redirectUris = parseUriList(String(form.get("redirectUris") ?? ""))
+  const color = String(form.get("color") ?? "").trim() || undefined
+  const logo = await fileText(form, "logo")
 
   if (!name || !app) return { error: "Name and app key are required.", field: !name ? "name" : "app" }
   if (redirectUris.length === 0)
     return { error: "Add at least one redirect URI.", field: "redirectUris" }
 
   // The signed-in superadmin becomes the app's first admin (the method's default).
-  const created = await attempt(() => ctx.services.applications.register({ name, app, redirectUris }))
+  const created = await attempt(() => ctx.services.applications.register({ name, app, redirectUris, logo, color }))
   if (!refused(created)) return { created }
   const field = /redirect|URL/i.test(created.error)
     ? "redirectUris"
@@ -90,7 +92,7 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
           <CardTitle>Register an application</CardTitle>
         </CardHeader>
         <CardContent>
-          <Form method="post" className="flex flex-col gap-3">
+          <Form method="post" encType="multipart/form-data" className="flex flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="name">Name</Label>
@@ -118,6 +120,16 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
               <p id="redirectUris-help" className="text-muted-foreground text-xs">
                 Absolute URLs, space- or comma-separated.
               </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="logo">Logo (SVG)</Label>
+                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="color">Color</Label>
+                <Input id="color" name="color" placeholder="#2447c4" disabled={busy} />
+              </div>
             </div>
             <Button type="submit" disabled={busy} className="self-start">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}

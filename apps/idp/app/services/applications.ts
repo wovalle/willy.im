@@ -135,7 +135,7 @@ export const applications = declareService((ctx) => {
       {
         summary: "Register an application (its client secret is returned once)",
         description:
-          "IdP-level: there is no app to scope a permission to yet. The app key is the join key for members, workspaces, keys and claims (409 when taken). `firstAdminUserId` defaults to the calling user; null leaves the app with no members (superadmin-managed).",
+          "IdP-level: there is no app to scope a permission to yet. The app key is the join key for members, workspaces, keys and claims (409 when taken). `firstAdminUserId` defaults to the calling user; null leaves the app with no members (superadmin-managed). `logo` (the text of an SVG file) and `color` are what people see at sign-in.",
         permission: "*",
         ...io("applications.register"),
       },
@@ -161,6 +161,7 @@ export const applications = declareService((ctx) => {
           clientId,
           clientSecret: await hashClientSecret(clientSecret),
           name,
+          icon: input.logo ?? null,
           redirectUris: input.redirectUris,
           // @willyim/idp posts credentials in the form body, and the plugin only
           // accepts them the way the client registered.
@@ -175,7 +176,7 @@ export const applications = declareService((ctx) => {
           requirePKCE: true,
           scopes: null,
           userId: ctx.userId,
-          metadata: { app },
+          metadata: { app, color: input.color ?? null },
           createdAt: now,
           updatedAt: now,
         })
@@ -193,7 +194,14 @@ export const applications = declareService((ctx) => {
           table: "oauth_client",
           operation: "create",
           rowId: clientId,
-          after: { name, app, redirectUris: input.redirectUris, firstAdminUserId: firstAdminUserId ?? null },
+          after: {
+            name,
+            app,
+            logo: input.logo ?? null,
+            color: input.color ?? null,
+            redirectUris: input.redirectUris,
+            firstAdminUserId: firstAdminUserId ?? null,
+          },
         })
         return { clientId, clientSecret, app }
       },
@@ -211,9 +219,9 @@ export const applications = declareService((ctx) => {
 
     update: method(
       {
-        summary: "Update the app's name, icon, color, redirect URIs, open signup, protected resources or back-channel logout URI",
+        summary: "Update the app's name, logo, color, redirect URIs, open signup, protected resources or back-channel logout URI",
         description:
-          "Omitted fields are left alone. `icon` and `color` are what people see at sign-in; `sites` is for an app with another name at another address. `resources` are the app's protected resource URIs (its MCP server…), the valid `resource` audiences of its access tokens: absolute https, no fragment (422 otherwise). `backchannelLogoutUri` is where the IdP POSTs OIDC back-channel logout tokens when someone's access to the app ends (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment; null removes it.",
+          "Omitted fields are left alone. `logo` (the text of an SVG file) and `color` are what people see at sign-in: send them when they change; `sites` is for an app with another name at another address. `resources` are the app's protected resource URIs (its MCP server…), the valid `resource` audiences of its access tokens: absolute https, no fragment (422 otherwise). `backchannelLogoutUri` is where the IdP POSTs OIDC back-channel logout tokens when someone's access to the app ends (`<origin>/auth/backchannel-logout` with @willyim/idp): absolute https, no fragment; null removes it.",
         permission: "app:update",
         hints: { idempotent: true },
         ...io("applications.update"),
@@ -250,7 +258,7 @@ export const applications = declareService((ctx) => {
           .update(schema.oauthClient)
           .set({
             ...(name !== undefined && { name }),
-            ...(patch.icon !== undefined && { icon: patch.icon }),
+            ...(patch.logo !== undefined && { icon: patch.logo }),
             ...(patch.redirectUris !== undefined && { redirectUris: patch.redirectUris }),
             ...(patch.backchannelLogoutUri !== undefined && {
               backchannelLogoutUri: backchannelLogoutUri || null,

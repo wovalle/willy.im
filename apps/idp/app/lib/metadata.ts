@@ -50,7 +50,7 @@ export const appConfigSchema = z.object({
   // Resource TYPES (not to be confused with `resources` above): permission
   // families over instances the app holds. See resourceTypeSchema.
   resource_types: z.array(resourceTypeSchema).default([]).transform(dedupeTypes),
-  // How it looks at the door (components/doorway.tsx). Its icon is a column of
+  // How it looks at the door (components/doorway.tsx). Its logo is a column of
   // oauth_client, like any client's.
   color: z.string().regex(COLOR_RE).nullable().default(null),
   // An app that people know by another name at one of its addresses.

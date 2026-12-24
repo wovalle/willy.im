@@ -32,15 +32,11 @@ export const test = base.extend<Options & Fixtures>({
 
 export { expect }
 
-/** Nothing leaves this machine: Google and Claude are a blank page, and the apps' icons are public/icons. */
+/** Nothing leaves this machine: Google and Claude are a blank page. */
 export async function offline(context: BrowserContext) {
   await context.route(
     (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
-    (route) => {
-      const { hostname, pathname } = new URL(route.request().url())
-      if (hostname === "idp.willy.im") return route.fulfill({ path: `${import.meta.dirname}/../public${pathname}` })
-      return route.fulfill({ contentType: "text/html", body: "" })
-    },
+    (route) => route.fulfill({ contentType: "text/html", body: "" }),
   )
 }
 

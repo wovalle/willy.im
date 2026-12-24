@@ -27,7 +27,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   ])
   return {
     lang: langOf(request),
-    app: app && { name: app.name, icon: app.icon, color: app.color },
+    app: app && { name: app.name, logo: app.logo, color: app.color },
     wayBack: back,
   }
 }

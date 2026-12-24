@@ -33,7 +33,7 @@ import type { ResourceInstance } from "~/lib/resources.server"
 import type { Context } from "@willyim/kit"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
 import { APP_PERMISSIONS, type AppPermission, type AppRole } from "~/lib/permissions"
-import { parseUriList } from "~/lib/validate"
+import { fileText, parseUriList } from "~/lib/validate"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -139,11 +139,11 @@ const intents: Record<string, Intent> = {
     if (redirectUris.length === 0) return { error: "Add at least one redirect URI.", field: "redirectUris" }
     return done(ctx.services.applications.update({ redirectUris }), "redirects", "redirectUris")
   },
-  "update-look": (ctx, form) =>
+  "update-look": async (ctx, form) =>
     done(
       ctx.services.applications.update({
         name: text(form, "name"),
-        icon: text(form, "icon") || null,
+        logo: await fileText(form, "logo"),
         color: text(form, "color") || null,
       }),
       "look",
@@ -337,7 +337,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           </dl>
 
           {can("app:update") ? (
-          <Form method="post" className="flex flex-col gap-4">
+          <Form method="post" encType="multipart/form-data" className="flex flex-col gap-4">
             <input type="hidden" name="intent" value="update-look" />
             <div className="grid gap-4 sm:grid-cols-[2fr_3fr_1fr]">
               <div className="flex flex-col gap-2">
@@ -345,15 +345,8 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                 <Input id="name" name="name" defaultValue={application.name ?? ""} required disabled={busy} />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="icon">Icon URL</Label>
-                <Input
-                  id="icon"
-                  name="icon"
-                  type="url"
-                  placeholder="https://"
-                  defaultValue={application.icon ?? ""}
-                  disabled={busy}
-                />
+                <Label htmlFor="logo">Logo (SVG)</Label>
+                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="color">Color</Label>
@@ -373,7 +366,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             ) : null}
             <Button type="submit" variant="outline" disabled={busy} className="self-start">
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              Save name and icon
+              Save name, logo and color
             </Button>
           </Form>
           ) : null}

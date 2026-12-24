@@ -3,7 +3,7 @@
 
 -- Anyone can join Colmado, and it has an MCP server for Claude to ask for.
 INSERT INTO oauth_client (id, client_id, client_secret, name, icon, redirect_uris, token_endpoint_auth_method, metadata, created_at, updated_at)
-VALUES ('colmado', 'colmado', 'QhE3hswIqItjxeOLYXG0FD9vodOyypdQNEGix8mX12k', 'Colmado', 'https://idp.willy.im/icons/ink.svg', '["http://127.0.0.1:4100/auth/callback"]', 'client_secret_post',
+VALUES ('colmado', 'colmado', 'QhE3hswIqItjxeOLYXG0FD9vodOyypdQNEGix8mX12k', 'Colmado', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#fff" fill-rule="evenodd" d="M24 3c8 10.5 14.5 17.5 14.5 26a14.5 14.5 0 0 1-29 0C9.5 20.5 16 13.5 24 3zM17.5 25.5a1.7 1.7 0 0 0 0 3.4h13a1.7 1.7 0 0 0 0-3.4zM17.5 32a1.7 1.7 0 0 0 0 3.4h8a1.7 1.7 0 0 0 0-3.4z"/></svg>', '["http://127.0.0.1:4100/auth/callback"]', 'client_secret_post',
   '{"app":"colmado","allow_signup":true,"permissions":[],"resources":["https://colmado.example/mcp"],"resource_types":[],"color":"#2447c4"}',
   unixepoch() * 1000, unixepoch() * 1000);
 
@@ -15,7 +15,7 @@ INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
 VALUES ('marta', 'Marta Díaz', 'marta@example.com', 1, unixepoch() * 1000, unixepoch() * 1000);
 
 INSERT INTO oauth_client (id, client_id, client_secret, name, icon, redirect_uris, token_endpoint_auth_method, metadata, created_at, updated_at)
-VALUES ('finca', 'finca', 'QhE3hswIqItjxeOLYXG0FD9vodOyypdQNEGix8mX12k', 'Finca', 'https://idp.willy.im/icons/kasso.svg', '["http://127.0.0.1:4101/auth/callback"]', 'client_secret_post',
+VALUES ('finca', 'finca', 'QhE3hswIqItjxeOLYXG0FD9vodOyypdQNEGix8mX12k', 'Finca', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 89 860 860"><path fill="#fff" d="M210 177h155v278l236-278h187L515 502l316 360H618L365 574v288H210z"/></svg>', '["http://127.0.0.1:4101/auth/callback"]', 'client_secret_post',
   '{"app":"finca","allow_signup":false,"permissions":[],"resources":[],"resource_types":[],"color":"#6a1f55"}',
   unixepoch() * 1000, unixepoch() * 1000);
 
