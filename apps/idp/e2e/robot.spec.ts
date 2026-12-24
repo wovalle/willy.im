@@ -1,10 +1,8 @@
 import { COLMADO, onPage, test } from "./fixtures"
 
-test.use({ launchOptions: { args: ["--force-prefers-reduced-motion"] } })
-
 for (const [size, viewport] of Object.entries({ phone: { width: 390, height: 780 }, computer: { width: 1280, height: 800 } }))
-  for (const reducedMotion of ["reduce", null] as const)
-    test(`robot ${size} ${reducedMotion ?? "forced"}`, async ({ page, t, lang }) => {
+  for (const reducedMotion of ["reduce", "no-preference"] as const)
+    test(`robot ${size} ${reducedMotion}`, async ({ page, t, lang }) => {
       test.setTimeout(60_000)
       await page.setViewportSize(viewport)
       await page.emulateMedia({ reducedMotion })
@@ -23,10 +21,10 @@ for (const [size, viewport] of Object.entries({ phone: { width: 390, height: 780
       })
       await page.waitForTimeout(500)
       const dir = `${import.meta.dirname}/screenshots/${lang}`
-      await page.screenshot({ path: `${dir}/robot-${size}-${reducedMotion ?? "forced"}.png` })
+      await page.screenshot({ path: `${dir}/robot-${size}-${reducedMotion}.png` })
       if (size === "phone" && lang === "en")
         for (let i = 0; i < 36; i++) {
-          await page.screenshot({ path: `${dir}/frame-${reducedMotion ?? "forced"}-${String(i).padStart(2, "0")}.png`, clip: { x: 215, y: 0, width: 150, height: 150 } })
+          await page.screenshot({ path: `${dir}/frame-${reducedMotion}-${String(i).padStart(2, "0")}.png`, clip: { x: 215, y: 0, width: 150, height: 150 } })
           await page.waitForTimeout(100)
         }
     })
