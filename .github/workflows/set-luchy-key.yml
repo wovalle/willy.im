@@ -1,0 +1,49 @@
+name: Set Guachi's Luchy key
+
+# Puts a project's ingest key on the live Worker as LUCHY_API_KEY, which takes effect
+# at once, without a deploy. Make the key first, in Luchy (Keys, or its
+# `admin.createIngestKey`), and delete the old one only once visits arrive with this one.
+#
+#   gh api repos/wovalle/willy.im/dispatches -f event_type=set-luchy-key \
+#     -f "client_payload[key]=$KEY"
+#
+# Like set-app-look, that call needs only write access to the contents.
+on:
+  repository_dispatch:
+    types: [set-luchy-key]
+
+concurrency:
+  group: set-luchy-key
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  set:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      # Read from the event's file and not through `env:`, which the log would print.
+      - name: Hide the key from the log
+        run: |
+          key=$(jq -r '.client_payload.key // ""' "$GITHUB_EVENT_PATH")
+          [[ "$key" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::That is not a Luchy ingest key"; exit 1; }
+          echo "::add-mask::$key"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set it
+        working-directory: apps/idp
+        run: jq -r '.client_payload.key' "$GITHUB_EVENT_PATH" | npx wrangler secret put LUCHY_API_KEY
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d5705803ba3e46be8c7b0566e47ff7d6
