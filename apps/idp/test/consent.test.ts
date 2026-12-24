@@ -68,7 +68,7 @@ describe("consent screen", () => {
       redirect_uri: "https://invoices.acme.test/auth/callback",
     })
 
-    expect(loaderData.client).toMatchObject({ name: "Acme Invoices", host: "invoices.acme.test", icon: null })
+    expect(loaderData.client).toMatchObject({ name: "Acme Invoices", host: "invoices.acme.test", logo: null })
     expect(html).toContain("Acme Invoices")
     expect(html).toContain("invoices.acme.test")
     expect(html).toContain("Your email")
@@ -157,24 +157,19 @@ describe("consent screen", () => {
 
   it("never echoes an unknown client_id back", async () => {
     const { loaderData, html } = await render({ client_id: "11111111-2222-3333-4444-555555555555" })
-    expect(loaderData.client).toMatchObject({ name: "An application", host: null, icon: null, own: false })
+    expect(loaderData.client).toMatchObject({ name: "An application", host: null, logo: null, own: false })
     expect(html.replace(/<[^>]*>/g, " ")).not.toContain("11111111-2222-3333-4444-555555555555")
   })
 
-  it("shows an https icon, and drops any other", async () => {
-    const https = await seedClient({
+  it("never shows the logo of a client that registered itself", async () => {
+    const clientId = await seedClient({
       name: "Acme",
       icon: "https://acme.test/logo.png",
       redirectUris: ["https://acme.test/cb"],
     })
-    expect((await render({ client_id: https })).html).toContain('href="https://acme.test/logo.png"')
-
-    const insecure = await seedClient({
-      name: "Acme",
-      icon: "http://acme.test/logo.png",
-      redirectUris: ["https://acme.test/cb"],
-    })
-    expect((await render({ client_id: insecure })).loaderData.client.icon).toBeNull()
+    const { html, loaderData } = await render({ client_id: clientId })
+    expect(loaderData.client).toMatchObject({ name: "Acme", logo: null, color: null })
+    expect(html).not.toContain("logo.png")
   })
 
   it("names the host from the registration, not an unregistered redirect_uri on the query", async () => {

@@ -22,3 +22,10 @@ export function parseUriList(raw: string): string[] {
 export function firstInvalidRedirectUri(uris: string[]): string | null {
   return uris.find((u) => !isValidRedirectUri(u)) ?? null
 }
+
+/** What's in the file a form sends; undefined when nobody picked one. */
+export async function fileText(form: FormData, name: string): Promise<string | undefined> {
+  const file = form.get(name)
+  if (!(file instanceof File) || file.size === 0) return undefined
+  return file.text()
+}

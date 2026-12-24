@@ -13,7 +13,8 @@ function coerceUriList(v: unknown): string[] {
 export type ApplicationSummary = {
   clientId: string
   name: string | null
-  icon: string | null
+  /** The text of an SVG file, in the column where other clients have the address of theirs. */
+  logo: string | null
   color: string | null
   /** What it is called at other addresses. */
   sites: AppConfig["sites"]
@@ -55,7 +56,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
     return {
       clientId: r.clientId,
       name: r.name,
-      icon: r.icon,
+      logo: r.icon,
       color: meta.color,
       sites: meta.sites,
       app: meta.app,

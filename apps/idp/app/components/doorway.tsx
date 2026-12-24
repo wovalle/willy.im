@@ -100,13 +100,13 @@ function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
   )
 }
 
-/** The app's icon and name, painted in white on its door. */
+/** The app's logo and name, painted in white on its door. */
 function Sign({ app }: { app: Look }) {
   const name = app.name.length > 18 ? `${app.name.slice(0, 17)}…` : app.name
   return (
     <g fill="#fff" fontWeight="600" textAnchor="middle">
-      {app.icon ? (
-        <image href={app.icon} x="237" y="36" width="56" height="56" />
+      {app.logo ? (
+        <image href={app.logo} x="237" y="36" width="56" height="56" />
       ) : (
         <text x="265" y="84" fontSize="56">
           {app.name[0].toUpperCase()}

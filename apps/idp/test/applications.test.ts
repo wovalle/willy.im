@@ -12,6 +12,7 @@ import {
   createUser,
   failureOf,
   kitContext,
+  LOGO,
   signedInPrincipal,
 } from "./helpers/fixtures"
 import { createTestHarness, type TestHarness } from "./helpers/harness"
@@ -37,7 +38,7 @@ describe("application lifecycle", () => {
     (await kitContext(h.ctx, principal, tenant)).services
 
   const register = async (
-    overrides: { name?: string; app?: string; redirectUris?: string[]; firstAdminUserId?: string | null } = {},
+    overrides: { name?: string; app?: string; redirectUris?: string[]; firstAdminUserId?: string | null; logo?: string; color?: string } = {},
     principal: IdpPrincipal = root,
   ) =>
     (await as(principal, null)).applications.register({
@@ -80,6 +81,18 @@ describe("application lifecycle", () => {
         name: "Acme",
         disabled: false,
       })
+    })
+
+    it("takes the app's logo and color with the rest of its registration", async () => {
+      // As an editor saves it.
+      const file = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Acme -->\n${LOGO}`
+      await register({ logo: `${file}\n`, color: "#2447c4" })
+      expect(await (await as()).applications.get()).toMatchObject({ logo: file, color: "#2447c4" })
+    })
+
+    it("registers nothing when the logo isn't an SVG", async () => {
+      expect(await failureOf(register({ logo: "https://acme.test/logo.svg" }))).toMatchObject({ status: 400 })
+      expect(await listApplications(h.ctx)).toHaveLength(0)
     })
 
     it("409s a second application on the same app key", async () => {
@@ -195,23 +208,37 @@ describe("application lifecycle", () => {
     it("sets how the app looks, and takes it back", async () => {
       await register()
       const look = {
-        icon: "https://acme.test/icon.svg",
+        logo: LOGO,
         color: "#2447c4",
-        sites: [{ host: "other.test", name: "Other", icon: null, color: "#112233" }],
+        sites: [{ host: "other.test", name: "Other", logo: LOGO, color: "#112233" }],
       }
       const { applications } = await as()
       expect(await applications.update(look)).toMatchObject(look)
       // What it doesn't mention stays.
       expect(await applications.update({ name: "Acme Inc" })).toMatchObject({ ...look, name: "Acme Inc" })
-      const none = { icon: null, color: null, sites: [] }
+      const none = { logo: null, color: null, sites: [] }
       expect(await applications.update(none)).toMatchObject(none)
     })
 
-    it("refuses an icon that isn't https, and a color that isn't one", async () => {
+    it("refuses a logo that isn't an SVG that stands by itself, and a color that isn't one, and keeps what it had", async () => {
       await register()
       const { applications } = await as()
-      for (const patch of [{ icon: "http://acme.test/icon.svg" }, { color: "blue" }, { color: '#fff" onload="x' }])
-        expect(await failureOf(applications.update(patch))).toMatchObject({ status: 400 })
+      await applications.update({ logo: LOGO, color: "#2447c4" })
+      const bad = [
+        { logo: "https://acme.test/logo.svg" },
+        { logo: "<html></html>" },
+        // A browser draws no image from it.
+        { logo: "<svg viewBox='0 0 1 1'></svg>" },
+        { logo: LOGO.replace("</svg>", "<script>alert(1)</script></svg>") },
+        { logo: LOGO.replace("<svg", '<svg onload="alert(1)"') },
+        { logo: LOGO.replace("</svg>", '<image href="https://acme.test/x.png"/></svg>') },
+        { logo: LOGO.replace("</svg>", `${" ".repeat(20_000)}</svg>`) },
+        { sites: [{ host: "other.test", name: "Other", logo: "https://acme.test/logo.svg" }] },
+        { color: "blue" },
+        { color: '#fff" onload="x' },
+      ]
+      for (const patch of bad) expect(await failureOf(applications.update(patch))).toMatchObject({ status: 400 })
+      expect(await applications.get()).toMatchObject({ logo: LOGO, color: "#2447c4", sites: [] })
     })
 
     it("replaces the product-permission catalog", async () => {

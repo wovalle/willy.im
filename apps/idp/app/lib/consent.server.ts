@@ -5,6 +5,7 @@ import { listApplications } from "./admin.server"
 import { BRAND } from "./brand"
 import { idpAudiences } from "./claims.server"
 import { clientDisplayName, clientHost, hostOf, UNNAMED_CLIENT } from "./client-display"
+import { logoSrc } from "./logo"
 import { parseAppMetadata, unwrapJson } from "./metadata"
 import { destination } from "./oauth-query"
 import type { BaseServiceContext } from "./services"
@@ -15,22 +16,14 @@ export type ConsentClient = {
   name: string
   /** Where the user will be sent back to, shown under the name; null when it adds nothing. */
   host: string | null
-  /** The registered logo, https only. */
-  icon: string | null
+  /** Its logo, as the `src` of an image. Only our applications have one here: anyone can register a client with someone else's. */
+  logo: string | null
   /** Its door. */
   color: string | null
   /** False for a client_id nobody registered. */
   known: boolean
   /** One of our applications, not a client that registered itself (Claude). */
   own: boolean
-}
-
-export const httpsOnly = (url: string | null | undefined) => {
-  try {
-    return url && new URL(url).protocol === "https:" ? url : null
-  } catch {
-    return null
-  }
 }
 
 /** A redirect as registered; on this computer any port will do (RFC 8252 §7.3), so without it. */
@@ -60,7 +53,7 @@ export async function consentClient(
         .where(eq(schema.oauthClient.clientId, clientId))
         .limit(1)
     : []
-  if (!row) return { name: UNNAMED_CLIENT, host: null, icon: null, color: null, known: false, own: false }
+  if (!row) return { name: UNNAMED_CLIENT, host: null, logo: null, color: null, known: false, own: false }
 
   const raw = unwrapJson(row.redirectUris)
   const redirectUris = Array.isArray(raw) ? raw.filter((u): u is string => typeof u === "string") : []
@@ -70,10 +63,12 @@ export async function consentClient(
   const registered = redirectUri && redirectUris.some((uri) => registeredForm(uri) === registeredForm(redirectUri))
   const host = (registered ? hostOf(redirectUri) : null) ?? clientHost(client)
   const meta = parseAppMetadata(row.metadata)
+  const own = !!meta.app
   // Ink lives in Bender, at its own address: there it is Ink.
-  const look = meta.sites.find((site) => site.host === host) ?? { name: null, icon: row.icon, color: meta.color }
+  const site = own ? meta.sites.find((site) => site.host === host) : undefined
+  const look = site ?? { name: null, logo: own ? row.icon : null, color: own ? meta.color : null }
   const name = look.name ?? clientDisplayName(client)
-  return { name, host: host === name ? null : host, icon: httpsOnly(look.icon), color: look.color, known: true, own: !!meta.app }
+  return { name, host: host === name ? null : host, logo: logoSrc(look.logo), color: look.color, known: true, own }
 }
 
 /** The app of ours that a sign-in page's query leads to; null when it leads to none. */
@@ -97,7 +92,7 @@ export async function hasConsented(ctx: BaseServiceContext, userId: string): Pro
 }
 
 /** An app as the door shows it. */
-export type Look = Pick<ConsentClient, "name" | "icon" | "color">
+export type Look = Pick<ConsentClient, "name" | "logo" | "color">
 
 /**
  * The apps a consent request opens up to the client: whoever owns each
@@ -115,11 +110,11 @@ export async function openedApps(
   const own = applications.find((a) => a.clientId === clientId)?.app
   const idp = idpAudiences(ctx.getAppEnv)
   const opened = resources.flatMap((resource): Look[] => {
-    if (idp.includes(resource)) return [{ name: BRAND, icon: null, color: null }]
+    if (idp.includes(resource)) return [{ name: BRAND, logo: null, color: null }]
     const owner = applications.find((a) => a.resources.includes(resource))
-    if (!owner) return [{ name: hostOf(resource) ?? resource, icon: null, color: null }]
+    if (!owner) return [{ name: hostOf(resource) ?? resource, logo: null, color: null }]
     if (owner.app === own) return []
-    return [{ name: clientDisplayName(owner), icon: httpsOnly(owner.icon), color: owner.color }]
+    return [{ name: clientDisplayName(owner), logo: logoSrc(owner.logo), color: owner.color }]
   })
   return [...new Map(opened.map((app) => [app.name, app])).values()]
 }
