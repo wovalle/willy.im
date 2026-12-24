@@ -138,9 +138,10 @@ their request or start over from where they came.
 ## What people read
 
 People enter an app, and Guachi is the guard who checks them at its door. So every
-sign-in page is that door (`app/components/doorway.tsx`): the app's icon and name on
-it, on a wall of its color, and the guard, whose line is the page's heading. They are
-set per app in the console or with `applications.update` (`icon`, `color`), and an app
+sign-in page is that door (`app/components/doorway.tsx`), painted in the app's color
+with its icon and name in white, and the guard, whose line is the page's heading. Both
+are set per app in the console or with `applications.update`: `icon` is only the mark,
+light and with no background, and `color` is dark enough to read white on it. An app
 with another name at another address, like Ink in Bender, lists it in `sites`. The
 icons of the willy.im apps are in `public/icons/`. The guard moves (`app/app.css`),
 except for people whose device asks for less motion.
