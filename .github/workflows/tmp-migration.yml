@@ -1,0 +1,21 @@
+name: Migration (temporary)
+on:
+  push:
+    branches: [tmp-e2e-pictures]
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: npm ci
+      - working-directory: apps/idp
+        run: |
+          LOCAL_DB_PATH=x.sqlite npx drizzle-kit generate --custom --name delete_unused_clients
+          git status --short drizzle
+          echo PICTURES-START
+          tar -cz $(git ls-files -o --exclude-standard drizzle) | base64 -w 1000
+          echo PICTURES-END
