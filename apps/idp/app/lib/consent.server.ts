@@ -17,7 +17,7 @@ export type ConsentClient = {
   host: string | null
   /** The registered logo, https only. */
   icon: string | null
-  /** Its wall, behind the guard. */
+  /** Its door. */
   color: string | null
   /** False for a client_id nobody registered. */
   known: boolean

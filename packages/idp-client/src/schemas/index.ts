@@ -73,12 +73,12 @@ const icon = z
   .string()
   .regex(/^https:\/\//, "an https URL")
   .nullable()
-  .describe("Square image, https")
+  .describe("The app's mark, https: light, on a transparent background, since it goes on `color`")
 const color = z
   .string()
   .regex(COLOR_RE, "a color like #2447c4")
   .nullable()
-  .describe("The wall behind the guard at sign-in, `#rrggbb`")
+  .describe("The app's door at sign-in, `#rrggbb`: dark enough to read white on it")
 
 /** What people call an app at one of its addresses, when that isn't its own name. */
 export const AppSiteSchema = z.object({

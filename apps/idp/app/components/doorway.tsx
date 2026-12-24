@@ -61,22 +61,23 @@ const STAR = "M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"
 
 /** The guard's movement is in app.css (`guard-*`), and off for people who ask for less of it. */
 function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
-  const wall = app?.color ?? "#3a3f4d"
+  const color = app?.color ?? "#3a3f4d"
   const open = pose === "open"
   return (
     <svg viewBox="0 0 360 214" aria-hidden="true" data-pose={pose} className="block w-full">
-      <rect width="360" height="214" fill={wall} />
-      <path d="M0 0h200L90 214H0z" fill="#fff" opacity=".06" />
-      <rect y="190" width="360" height="24" opacity=".28" />
+      {/* The wall is a pale version of the door's color, so the door stands out. */}
+      <rect width="360" height="214" fill={color} />
+      <rect width="360" height="214" fill="#fff" opacity=".6" />
+      <path d="M0 0h200L90 214H0z" fill="#fff" opacity=".1" />
+      <rect y="190" width="360" height="24" fill={color} opacity=".5" />
 
-      <rect x="204" y="14" width="122" height="176" rx="4" opacity=".35" />
+      <rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9" />
       <rect x="212" y="22" width="106" height="168" fill={LIGHT} />
       {open ? <path d="M212 190h70l10 24H176z" fill={LIGHT} opacity=".55" /> : null}
       <g transform={open ? "matrix(.7 0 0 1.05 95.4 -5.3)" : undefined}>
-        <rect x="212" y="22" width="106" height="168" fill={wall} />
-        <rect x="212" y="22" width="106" height="168" fill="#fff" opacity=".2" />
-        <rect x="232" y="130" width="76" height="50" rx="3" fill="none" stroke="#fff" strokeWidth="2" opacity=".3" />
-        <circle cx="222" cy="136" r="4" fill={GOLD} />
+        <rect x="212" y="22" width="106" height="168" fill={color} />
+        <rect x="226" y="134" width="78" height="44" rx="3" fill="none" stroke="#fff" strokeWidth="2" opacity=".3" />
+        <circle cx="222" cy="126" r="4" fill={GOLD} />
         {app ? <Sign app={app} /> : <path d={STAR} transform="translate(92 -379) scale(2.4)" fill={GOLD} />}
       </g>
 
@@ -99,36 +100,22 @@ function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
   )
 }
 
-/** The app's icon and name, on its door. */
+/** The app's icon and name, painted in white on its door. */
 function Sign({ app }: { app: Look }) {
   const name = app.name.length > 18 ? `${app.name.slice(0, 17)}…` : app.name
   return (
-    <>
-      <clipPath id="app-icon">
-        <rect x="243" y="41" width="44" height="44" rx="10" />
-      </clipPath>
-      <rect x="222" y="34" width="86" height="86" rx="10" fill="#fff" />
+    <g fill="#fff" fontWeight="600" textAnchor="middle">
       {app.icon ? (
-        <image href={app.icon} x="243" y="41" width="44" height="44" clipPath="url(#app-icon)" />
+        <image href={app.icon} x="237" y="36" width="56" height="56" />
       ) : (
-        <>
-          <rect x="243" y="41" width="44" height="44" rx="10" fill={app.color ?? UNIFORM} />
-          <text x="265" y="71" textAnchor="middle" fontSize="24" fontWeight="600" fill="#fff">
-            {app.name[0].toUpperCase()}
-          </text>
-        </>
+        <text x="265" y="84" fontSize="56">
+          {app.name[0].toUpperCase()}
+        </text>
       )}
-      <text
-        x="265"
-        y="108"
-        textAnchor="middle"
-        fontSize={Math.min(17, 130 / name.length)}
-        fontWeight="600"
-        fill="#141414"
-      >
+      <text x="265" y="117" fontSize={Math.min(20, 150 / name.length)}>
         {name}
       </text>
-    </>
+    </g>
   )
 }
 
