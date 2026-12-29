@@ -36,3 +36,10 @@ test("the root entry never imports ai or the MCP SDK", () => {
 test("the assistant subpath is where ai comes in", () => {
   expect(reachable("assistant.ts").has("ai")).toBe(true)
 })
+
+test("files need drizzle only where their store is", () => {
+  const drizzle = (entry: string) => [...reachable(entry)].some((p) => p.startsWith("drizzle-orm"))
+  expect(drizzle("files.ts")).toBe(false)
+  expect(drizzle("files/postgres.ts")).toBe(true)
+  expect(drizzle("files/d1.ts")).toBe(true)
+})

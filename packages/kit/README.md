@@ -676,6 +676,84 @@ store: drizzleThreadStore(db, { assistantThreads, assistantMessages }, {
   the first 80 characters of its first message (`title: (first) => string | null` to change).
 - Works on any drizzle SQLite driver: D1, better-sqlite3, libsql.
 
+## Files: `@willyim/kit/files`
+
+Files for an app: the bytes in an R2 bucket, their details and what they belong to in the
+app's database. An agent uploads one without typing it, from wherever the file is:
+
+```sh
+curl -T statement.xlsx "https://app.example/files/eyJvcCI6…"
+```
+
+A file is only the file. What somebody read in it is an object of the app's (an invoice, a
+report) that points at the file, so the same file can be read twice or by two things.
+
+```ts
+// db/schema.ts: drizzle-kit migrates the two tables with the rest
+import { pgFileTables } from "@willyim/kit/files/postgres" // or d1FileTables from .../files/d1
+export const { files, fileLinks } = pgFileTables() // { schema: pgSchema("app") } to place them
+
+// files.ts
+import { createFiles } from "@willyim/kit/files"
+import { pgFileStore } from "@willyim/kit/files/postgres"
+export const appFiles = createFiles({
+  bucket: env.FILES,
+  store: pgFileStore(db, { files, fileLinks }),
+  url: "https://app.example/files",
+  secret: env.FILES_SECRET, // signs the links, 32 characters or more
+})
+
+// the Worker's fetch, before the app's own sign-in: the link is the permission
+const res = await appFiles.handle(request)
+if (res) return res
+```
+
+**`appFiles.for({ tenantId, by, sees })`** is what one caller can do. With `sees: "own"`, only the
+files they uploaded exist; with `"all"`, every file of the tenant. A file outside that is a 404.
+
+| Call                                       | What                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `uploadLink({ name, contentType?, links? })` | `{ id, url, expiresAt }`: takes one file with a `PUT`, once                              |
+| `add({ name, contentType?, links?, bytes })` | Stores bytes the app already has                                                        |
+| `get(id)`, `list(args)`                    | Details and links; `list` takes a collection's `load` arguments                           |
+| `read(id)`                                 | `{ file, bytes }`, for the app's own code                                                 |
+| `downloadLink(id)`                         | `{ url, expiresAt }`: downloads it with a `GET`, until it expires, for whoever has it     |
+| `link(id, links)`, `unlink(id, links)`     | What the file belongs to: `{ type: "invoice", target: "inv_42" }`, up to 20 a call        |
+| `delete(id)`                               | The file, its links and its bytes, for good                                               |
+
+Declare your own methods over them, with your permissions. A list is a few lines:
+
+```ts
+list: collection({
+  summary: "List files, newest first.",
+  permission: "files:read",
+  row: fileRow,
+  where: fileWhere, // name, link, linked, before
+  fields: { default: ["id", "name", "size", "createdAt", "links"] },
+  sorts: { created: { dir: "desc", key: (r) => r.createdAt } },
+  defaultSort: "created",
+  limit: { default: 50, max: 200 },
+  load: (args) => appFiles.for(whoIs(ctx)).list(args),
+}),
+```
+
+- **Links** keep `where: { linked: false }` honest: it lists the files that belong to nothing. A
+  table of yours with a `file_id` also links the file to its row, and references `files.id`
+  without a cascade, so `delete` answers 409 while the file is in use. When you delete a thing, call
+  `appFiles.unlinkAll(tenantId, { type, target })`. kit deletes no file on its own.
+- **Check the target.** kit can't know who may see `inv_42`: check it before you link to it or
+  filter by it.
+- Both kinds of link last 15 minutes (`linkTtl`). Nothing is stored until the bytes arrive, so a
+  link nobody used leaves nothing to clean. Whoever has the url can read the details in it: the
+  file's name, and in an upload's the tenant, who asked and what it links to.
+- 10 MB a file (`maxBytes`), held in memory whole. Downloads are always attachments, never a page
+  of your app.
+- Uploads through a link don't reach `onCall`; they log `file.stored` with the file, its tenant and who.
+- `list` finds part of a `name` in any case; on D1, accented letters must match as written.
+- The bytes go to the bucket before the row is written, and leave it after the row is deleted. A Worker
+  stopped in between leaves an object under `files/<id>/` that nothing points at, never a file
+  without its bytes.
+
 ## Principals and tenants
 
 ```ts
@@ -1113,6 +1191,7 @@ Install only `@willyim/kit`:
 | `@willyim/kit/mcp`                                                                    | `toMcpServer`, `mcpHandler` (peer: `@modelcontextprotocol/sdk`)                    |
 | `@willyim/kit/assistant`                                                              | `assistantHandler`, `aiTools`: a chat assistant over the tools (peer: `ai`)        |
 | `@willyim/kit/assistant/drizzle`                                                      | `assistantTables`, `drizzleThreadStore`: assistant threads on D1/SQLite             |
+| `@willyim/kit/files` (`/postgres`, `/d1`)                                             | `createFiles`, and its tables and store on drizzle (peer: `drizzle-orm`)           |
 | `@willyim/kit/react`                                                                  | `createPermissionsHook`                                                            |
 | `@willyim/kit/log`                                                                    | `configureLog`, `getLogger`, `withLogContext`: JSON logs on LogTape                |
 | `@willyim/kit/idp` (`/drizzle`, `/react-router`, `/schemas`)                          | `@willyim/idp`                                                                     |
