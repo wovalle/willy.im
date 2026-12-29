@@ -27,6 +27,18 @@
       "types": "./dist/assistant/drizzle.d.ts",
       "default": "./dist/assistant/drizzle.js"
     },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    },
+    "./files/postgres": {
+      "types": "./dist/files/postgres.d.ts",
+      "default": "./dist/files/postgres.js"
+    },
+    "./files/d1": {
+      "types": "./dist/files/d1.d.ts",
+      "default": "./dist/files/d1.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
