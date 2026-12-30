@@ -170,8 +170,8 @@ test("the console, with what people connected apart from the apps", async ({ pag
   await askForCode(page, t, email)
   await page.getByLabel(t.code).fill((await codeMail(email)).code)
 
-  await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
-  const connected = page.getByRole("region", { name: "Connected by people" })
+  await expect(page.getByRole("heading", { name: /^Hi\. These are all the apps/ })).toBeVisible()
+  const connected = page.getByRole("region", { name: "Connected tools" })
   // People, then connections that still work.
   await expect(connected.getByRole("row", { name: /^Claude claude\.ai 2 3 / })).toBeVisible()
   await expect(connected.getByRole("row", { name: /^Claude Code claude\.ai 1 1 / })).toBeVisible()

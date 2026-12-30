@@ -4,7 +4,7 @@ import type { Lang } from "./lang"
 export type SignInError = { code?: string; error?: string; status?: number; statusText?: string }
 
 /** How a person is spoken to: by their first name. */
-const first = (name: string | null) => name?.trim().split(/\s+/)[0] || null
+export const first = (name: string | null) => name?.trim().split(/\s+/)[0] || null
 
 // The guard's lines, in the first person, are the headings.
 const en = {
@@ -89,15 +89,51 @@ const en = {
     "This invitation doesn't work. It was already used, or a newer one replaced it. If you used it before, just enter.",
 
   appsTitle: "Your apps",
-  appsHeading: (name: string | null) => `Hi${first(name) ? `, ${first(name)}` : ""}. Where are you headed?`,
+  appsHeading: (name: string | null) => `Hi${first(name) ? `, ${first(name)}` : ""}. These are your apps. Which one do I open?`,
   appsNone: (name: string | null) =>
     `Hi${first(name) ? `, ${first(name)}` : ""}. You're not on any app's list yet. Ask to be invited with this email.`,
-  addPasskey: "Skip the code next time",
+  addPasskey: "Set up fingerprint, face or PIN",
   passkeyAdded: "Done. Next time, use your fingerprint, face or PIN.",
   passkeyFailed: "We couldn't save it. Try again.",
   rename: "Change your name",
   account: "Your account",
   signOut: "Sign out",
+
+  accountTitle: "Your account",
+  accountName: "Your name",
+  accountNameHint: "The name people see in the apps you enter.",
+  save: "Save",
+  passkeysTitle: "Fingerprint, face or PIN",
+  passkeysHint: "Enter without waiting for a code. Your device may call it a passkey.",
+  passkeyName: "Name it, so you can tell it apart",
+  passkeyNamePlaceholder: "My phone",
+  passkeyUnnamed: "No name",
+  passkeyNew: "Set it up",
+  passkeyRemove: (name: string) => `Remove ${name}`,
+  googleHint: "Enter with your Google account, without waiting for a code.",
+  googleConnected: "Connected",
+  googleConnect: "Connect Google",
+  googleTaken: "That Google account belongs to someone else here. Pick another one.",
+  googleUnverified: "Google hasn't confirmed the email of that account. Confirm it with Google, then try again.",
+  googleFailed: "Google didn't finish connecting. Try again.",
+
+  discordTitle: "Connect Discord",
+  discordAsk: "Do you write to an app from Discord? Connect your account, so it knows it's you.",
+  discordDone: "Your Discord is connected. The apps you write to there know it's you.",
+  discordId: "Your Discord ID",
+  discordNoAnswer: "If an app still doesn't answer you there, ask whoever invited you to it.",
+  discordOff: "Discord can't be connected right now.",
+  discordUnverified:
+    "Discord hasn't confirmed the email of that account. Confirm it in Discord (User Settings, My Account), then try again.",
+  discordTaken: "That Discord account is already connected to someone else here. Ask whoever invited you to fix it.",
+  discordFailed: "Discord didn't finish connecting. Try again.",
+
+  notFoundTitle: "Page not found",
+  notFound: "I can't find that page. Check the address, or let me take you to your apps.",
+  toApps: "Go to your apps",
+  brokenTitle: "Something went wrong",
+  broken: "Something went wrong on my side, not yours. Try again in a minute.",
+  skip: "Skip to content",
 }
 
 export type LoginCopy = typeof en
@@ -182,15 +218,51 @@ const es: LoginCopy = {
   inviteInvalid: "Esta invitación no funciona. Ya se usó, o hay una más nueva. Si ya la habías usado, solo entra.",
 
   appsTitle: "Tus apps",
-  appsHeading: (name) => `Hola${first(name) ? `, ${first(name)}` : ""}. ¿A dónde vas?`,
+  appsHeading: (name) => `Hola${first(name) ? `, ${first(name)}` : ""}. Estas son tus apps. ¿Cuál te abro?`,
   appsNone: (name) =>
     `Hola${first(name) ? `, ${first(name)}` : ""}. Todavía no estás en la lista de ninguna app. Pide que te inviten con este correo.`,
-  addPasskey: "Entrar sin código la próxima vez",
+  addPasskey: "Activar huella, rostro o PIN",
   passkeyAdded: "Listo. La próxima vez, usa tu huella, rostro o PIN.",
   passkeyFailed: "No pudimos guardarlo. Prueba otra vez.",
   rename: "Cambiar tu nombre",
   account: "Tu cuenta",
   signOut: "Cerrar sesión",
+
+  accountTitle: "Tu cuenta",
+  accountName: "Tu nombre",
+  accountNameHint: "El nombre que ven los demás en las apps donde entras.",
+  save: "Guardar",
+  passkeysTitle: "Huella, rostro o PIN",
+  passkeysHint: "Entra sin esperar un código. Tu dispositivo puede llamarlo llave de acceso o passkey.",
+  passkeyName: "Ponle un nombre para reconocerlo",
+  passkeyNamePlaceholder: "Mi teléfono",
+  passkeyUnnamed: "Sin nombre",
+  passkeyNew: "Activar",
+  passkeyRemove: (name) => `Quitar ${name}`,
+  googleHint: "Entra con tu cuenta de Google, sin esperar un código.",
+  googleConnected: "Conectado",
+  googleConnect: "Conectar Google",
+  googleTaken: "Esa cuenta de Google ya es de otra persona aquí. Elige otra.",
+  googleUnverified: "Google no ha confirmado el correo de esa cuenta. Confírmalo en Google y prueba otra vez.",
+  googleFailed: "Google no terminó de conectar. Prueba otra vez.",
+
+  discordTitle: "Conectar Discord",
+  discordAsk: "¿Le escribes a alguna app desde Discord? Conecta tu cuenta para que sepa que eres tú.",
+  discordDone: "Tu Discord está conectado. Las apps a las que escribes ahí saben que eres tú.",
+  discordId: "Tu ID de Discord",
+  discordNoAnswer: "Si una app todavía no te responde ahí, habla con quien te invitó.",
+  discordOff: "Ahora mismo no se puede conectar Discord.",
+  discordUnverified:
+    "Discord no ha confirmado el correo de esa cuenta. Confírmalo en Discord (Ajustes de usuario, Mi cuenta) y prueba otra vez.",
+  discordTaken: "Esa cuenta de Discord ya está conectada a otra persona aquí. Pídele a quien te invitó que lo arregle.",
+  discordFailed: "Discord no terminó de conectar. Prueba otra vez.",
+
+  notFoundTitle: "Página no encontrada",
+  notFound: "No encuentro esa página. Revisa la dirección, o te llevo a tus apps.",
+  toApps: "Ir a tus apps",
+  brokenTitle: "Algo salió mal",
+  broken: "Algo salió mal de mi lado, no del tuyo. Prueba otra vez en un minuto.",
+  skip: "Ir al contenido",
 }
 
 export const loginCopy: Record<Lang, LoginCopy> = { en, es }

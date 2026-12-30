@@ -31,18 +31,7 @@ export function Doorway(props: {
       <div className="sm:bg-card flex w-full max-w-md flex-col overflow-hidden sm:max-w-sm sm:rounded-2xl sm:ring-1 sm:ring-foreground/10">
         <Scene app={app} pose={pose} />
         <div className="flex flex-col gap-4 p-5">
-          <div
-            // A new line pops in.
-            key={says}
-            role={refuses ? "alert" : undefined}
-            className={cn(
-              "says relative rounded-2xl px-4 py-3.5 text-neutral-950",
-              "before:absolute before:-top-2 before:left-[4.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
-              refuses ? "bg-red-200" : "bg-neutral-50",
-            )}
-          >
-            <h1 className="relative text-lg leading-snug font-medium break-words">{says}</h1>
-          </div>
+          <Says refuses={refuses}>{says}</Says>
           {children}
         </div>
       </div>
@@ -50,6 +39,26 @@ export function Doorway(props: {
     </main>
   )
 }
+
+/** What the guard says: the page's heading. A new line pops in. */
+export function Says({ refuses, children }: { refuses?: boolean; children: string }) {
+  return (
+    <div
+      key={children}
+      role={refuses ? "alert" : undefined}
+      className={cn(
+        "says relative rounded-2xl px-4 py-3.5 text-neutral-950",
+        "before:absolute before:-top-2 before:left-[4.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
+        refuses ? "bg-red-200" : "bg-neutral-50",
+      )}
+    >
+      <h1 className="relative text-lg leading-snug font-medium break-words">{children}</h1>
+    </div>
+  )
+}
+
+/** The door of an app that chose no color. */
+export const PLAIN_DOOR = "#3a3f4d"
 
 const SKIN = "#a9693f"
 const UNIFORM = "#23315e"
@@ -60,8 +69,8 @@ const LIGHT = "#ffe9b0"
 const STAR = "M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"
 
 /** The guard's movement is in app.css (`guard-*`), and off for people who ask for less of it. */
-function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
-  const color = app?.color ?? "#3a3f4d"
+export function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
+  const color = app?.color ?? PLAIN_DOOR
   const open = pose === "open"
   return (
     <svg viewBox="0 0 360 214" aria-hidden="true" data-pose={pose} className="block w-full">

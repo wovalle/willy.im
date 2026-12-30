@@ -7,6 +7,8 @@
  * sign-in pages and in the emails, and never asks anyone to sign in with him or
  * to have an account of his. He signs as "Guachi", in Spanish "El Guachi".
  *
+ * Who he is, how he talks and how he looks: docs/guachi.md.
+ *
  * In the console, which only admins see, `Guachi` is the product.
  *
  * The address (idp.willy.im), the claim names and the packages are identifiers,

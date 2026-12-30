@@ -13,10 +13,10 @@ export function sender(from: string, app: string | null): string {
 }
 
 const layout = (lang: Lang, body: string) =>
-  `<!DOCTYPE html><html lang="${lang}"><head><meta name="viewport" content="width=device-width"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#0a0a0a;">${body}</body></html>`
+  `<!DOCTYPE html><html lang="${lang}"><head><meta name="viewport" content="width=device-width"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#101830;">${body}</body></html>`
 
 const button = (href: string, label: string) =>
-  `<p><a href="${escapeHtml(href)}" style="display:inline-block;background:#0a0a0a;color:#fafafa;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">${escapeHtml(label)}</a></p>`
+  `<p><a href="${escapeHtml(href)}" style="display:inline-block;background:#23315e;color:#fff;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">${escapeHtml(label)}</a></p>`
 
 const small = (text: string) => `<p style="color:#666;font-size:14px;">${escapeHtml(text)}</p>`
 

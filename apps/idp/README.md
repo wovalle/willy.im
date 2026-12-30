@@ -7,7 +7,7 @@ from every other project** and centralize it here.
 
 People know it as **Guachi**, from *guachimán*, the Dominican watchman. When to write "Guachi" and
 when "El Guachi" is in [`app/lib/brand.ts`](app/lib/brand.ts), where the name lives. `idp`, `idp.willy.im`
-and `@willyim/idp` are identifiers and keep theirs.
+and `@willyim/idp` are identifiers and keep theirs. Who he is, how he talks and how he looks is in [`docs/guachi.md`](docs/guachi.md).
 
 Website: [willy.im/idp](https://willy.im/idp)
 

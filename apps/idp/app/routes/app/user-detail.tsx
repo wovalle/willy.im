@@ -57,8 +57,8 @@ export async function action({ request, context: router, params }: Route.ActionA
     const provider = String(form.get("provider") ?? "").trim()
     const externalId = String(form.get("externalId") ?? "").trim()
     const label = String(form.get("label") ?? "").trim()
-    if (!provider) return { error: "Choose a provider.", field: "link" }
-    if (!externalId) return { error: "Enter the external id.", field: "link" }
+    if (!provider) return { error: "Choose where the account is.", field: "link" }
+    if (!externalId) return { error: "Enter their ID there.", field: "link" }
     // The pair is unique: it belongs to nobody (link it), to this user already,
     // or to someone else (refused — silently re-pointing an identity hands one
     // person another's grants).
@@ -102,7 +102,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
             to="/users"
             className="text-muted-foreground hover:text-foreground text-xl font-semibold tracking-tight no-underline transition-colors"
           >
-            Users
+            People
           </Link>
           <span aria-hidden="true" className="text-muted-foreground text-xl font-semibold">
             /
@@ -113,7 +113,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
           <input type="hidden" name="intent" value="sign_out_everywhere" />
           <Button type="submit" variant="outline" size="sm" disabled={busy}>
             <LogOut className="size-3.5" />
-            Sign out everywhere
+            Sign them out everywhere
           </Button>
         </Form>
       </div>
@@ -122,26 +122,25 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Link2 className="text-muted-foreground size-4" />
-            Linked identities
+            Their other accounts
           </CardTitle>
           <CardDescription>
-            This user's ids on other systems (Slack, WhatsApp, Telegram), pinned so every surface
-            resolves them to the same IdP user. A pair can belong to only one user.
+            When they write to an app from Slack, WhatsApp or Telegram, this is how it knows it's them.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           <LinkIdentityForm busy={busy} error={field === "link" ? (error ?? null) : null} />
 
           {identities.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No linked identities yet.</p>
+            <p className="text-muted-foreground text-sm">No other accounts yet.</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>External id</TableHead>
-                  <TableHead>Label</TableHead>
-                  <TableHead>Linked</TableHead>
+                  <TableHead>Where</TableHead>
+                  <TableHead>Their ID there</TableHead>
+                  <TableHead>Note</TableHead>
+                  <TableHead>Added</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -166,9 +165,9 @@ function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null
     <Form method="post" className="flex flex-col gap-3 rounded-lg border p-4">
       <input type="hidden" name="intent" value="link" />
       <fieldset className="m-0 flex min-w-0 flex-wrap items-end gap-2 border-0 p-0">
-        <legend className="sr-only">Link identity</legend>
+        <legend className="sr-only">Add another account</legend>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="provider">Provider</Label>
+          <Label htmlFor="provider">Where</Label>
           <select id="provider" name="provider" disabled={busy} className={selectClass}>
             {PROVIDERS.map((p) => (
               <option key={p} value={p}>
@@ -178,7 +177,7 @@ function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null
           </select>
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
-          <Label htmlFor="externalId">External id</Label>
+          <Label htmlFor="externalId">Their ID there</Label>
           <Input
             id="externalId"
             name="externalId"
@@ -190,12 +189,12 @@ function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null
           />
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
-          <Label htmlFor="label">Label (optional)</Label>
+          <Label htmlFor="label">Note (optional)</Label>
           <Input id="label" name="label" placeholder="work Slack" disabled={busy} />
         </div>
         <Button type="submit" disabled={busy}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-          Link
+          Add
         </Button>
       </fieldset>
       {error ? (
@@ -236,18 +235,17 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
             render={
               <Button variant="ghost" size="sm" className="text-destructive" disabled={busy}>
                 <Trash2 className="size-3.5" />
-                Unlink
+                Remove
               </Button>
             }
           />
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Unlink {identity.provider}:{identity.externalId}?
+                Remove {identity.provider} {identity.externalId}?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Any surface that resolves this {identity.provider} id will stop finding this user.
-                You can re-link it later.
+                Apps they write to from {identity.provider} will stop knowing it's them. You can add it again later.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -256,7 +254,7 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
                 variant="destructive"
                 onClick={() => submit({ intent: "unlink", id: identity.id }, { method: "post" })}
               >
-                Unlink
+                Remove
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
