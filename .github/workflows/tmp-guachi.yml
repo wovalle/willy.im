@@ -44,4 +44,4 @@ jobs:
           for f in glob.glob('apps/idp/e2e/screenshots/**/*.png', recursive=True):
               Image.open(f).convert('RGB').save(f[:-3] + 'webp', quality=82)
           P
-          echo PICTURES-START; (find apps/idp/e2e/screenshots -name '*.webp'; find apps/idp/e2e/mails -name '*.png'; echo apps/idp/public/email/guachi.png) | tar -cz -T - | base64 -w 4000; echo PICTURES-END
+          echo PICTURES-START; (find apps/idp/e2e/screenshots -name '*.webp'; find apps/idp/e2e/mails -name '*.png' 2>/dev/null; echo apps/idp/public/email/guachi.png) | tar -cz -T - | base64 -w 4000; echo PICTURES-END
