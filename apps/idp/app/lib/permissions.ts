@@ -50,8 +50,8 @@ export type AppPermission = (typeof APP_PERMISSIONS)[number]
 
 /** What each one lets someone do, in the console. */
 export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
-  "app:read": "See its settings",
-  "app:update": "Change its settings",
+  "app:read": "See the app's settings",
+  "app:update": "Change the app's settings",
   "app:delete": "Delete the app",
   "workspace:read": "See workspaces",
   "workspace:create": "Add workspaces",
@@ -68,7 +68,7 @@ export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
   "userkey:validate": "Check if a person's key works",
   "identity:resolve": "Look up who a Slack or Discord ID is",
   "audit:read": "See the activity",
-  "user:impersonate": "Act as a member (superadmins only)",
+  "user:impersonate": "Act as a member (only Guachi's admins can)",
 }
 
 export type AppRole = keyof (typeof appRbac)["roles"] & string

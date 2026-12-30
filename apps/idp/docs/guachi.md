@@ -22,7 +22,7 @@ the pages clear:
 
 | | He says (the heading) | The button says |
 |---|---|---|
-| ✓ | Hold on. Before you go into Colmado, I need to know who you are. | Email me a code |
+| ✓ | Hold on, I'm Guachi. Before you go into Colmado, I need to know who you are. | Email me a code |
 | ✓ | These are your apps. Which one do I open? | Settings |
 | ✗ | Halt! Papers, please. | Knock knock |
 

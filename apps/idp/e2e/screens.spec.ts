@@ -37,7 +37,7 @@ test("someone with a few apps", async ({ page, lang, t, shot }) => {
 
 test("someone with no apps yet", async ({ page, lang, t, shot }) => {
   await signIn(page, t, `nuevo-${lang}@example.com`)
-  await onPage(page, t.appsNone("Pedro Marte"))
+  await onPage(page, t.appsNone("Pedro Marte", `nuevo-${lang}@example.com`))
   await shot(page, "home-empty")
 })
 

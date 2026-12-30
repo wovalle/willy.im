@@ -2,6 +2,7 @@ import { Link } from "react-router"
 
 import type { Route } from "./+types/users"
 import { consoleContext } from "~/lib/console.server"
+import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
 import {
   Table,
@@ -48,7 +49,7 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
                       a superadmin manages their linked identities. */}
                   <Link
                     to={`/users/${u.id}`}
-                    className="flex items-center gap-2 font-medium underline-offset-4 hover:underline"
+                    className="flex items-center gap-2 font-medium underline decoration-foreground/30 underline-offset-4"
                   >
                     <Avatar userId={u.id} src={u.image} size={24} />
                     {u.email}
@@ -59,7 +60,7 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
                   {u.emailVerified ? "Yes" : "No"}
                 </TableCell>
                 <TableCell className="text-muted-foreground text-xs">
-                  {new Date(u.createdAt).toLocaleDateString()}
+                  {day(u.createdAt)}
                 </TableCell>
               </TableRow>
             ))

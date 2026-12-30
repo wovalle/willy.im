@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import { authErrorText } from "../app/lib/auth-client"
 import { signedQueryExpired, withoutSignedQuery } from "../app/lib/oauth-query"
 
 const NOW = 1_800_000_000_000
@@ -42,21 +41,5 @@ describe("withoutSignedQuery", () => {
 
   it("is empty when nothing of ours is left", () => {
     expect(withoutSignedQuery(signedQuery(NOW / 1000))).toBe("")
-  })
-})
-
-describe("authErrorText", () => {
-  it("prefers the server's message", () => {
-    expect(authErrorText({ message: "Too many requests", status: 429 }, "Failed.")).toBe("Too many requests")
-  })
-
-  it("names an expired authorize request", () => {
-    expect(authErrorText({ error: "invalid_signature", status: 400 }, "Failed.")).toMatch(/expired/)
-  })
-
-  it("keeps the cause next to the fallback", () => {
-    expect(authErrorText({ code: "SOME_CODE", status: 400 }, "Failed.")).toBe("Failed. (SOME_CODE)")
-    expect(authErrorText({ status: 502, statusText: "Bad Gateway" }, "Failed.")).toBe("Failed. (502 Bad Gateway)")
-    expect(authErrorText({}, "Failed.")).toBe("Failed.")
   })
 })

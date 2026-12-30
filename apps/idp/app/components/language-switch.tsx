@@ -15,7 +15,7 @@ export function LanguageSwitch({ lang }: { lang: Lang }) {
         name="lang"
         value={other}
         lang={other}
-        className="text-muted-foreground h-11"
+        className="text-muted-foreground h-11 underline decoration-foreground/30"
       >
         {other === "es" ? "Español" : "English"}
       </Button>

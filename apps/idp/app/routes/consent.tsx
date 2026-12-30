@@ -165,7 +165,11 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
           {pending === "accept" ? <Loader2 className="size-4 animate-spin" /> : null}
           {opened ? t.connect(client.name) : t.enter(client.name)}
         </Button>
-        <Button variant="ghost" className={BIG} onClick={() => decide(false)} disabled={!!pending}>
+        <Button
+          variant="ghost"
+          className={`${BIG} underline decoration-foreground/30 underline-offset-4`}
+          onClick={() => decide(false)}
+          disabled={!!pending}>
           {pending === "deny" ? <Loader2 className="size-4 animate-spin" /> : null}
           {t.cancel}
         </Button>

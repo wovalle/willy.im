@@ -117,7 +117,7 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
       ) : null}
       <dl className="flex flex-col gap-2 text-sm">
         <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground shrink-0">{t.accountTitle}</dt>
+          <dt className="text-muted-foreground shrink-0">{t.discordAccount}</dt>
           <dd className="min-w-0 text-right font-medium break-words">{email}</dd>
         </div>
         {linkedId ? (
@@ -138,11 +138,19 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
           />
         </>
       ) : configured ? (
-        <Form method="post">
-          <Button type="submit" className="h-11 w-full text-base">
-            {t.discordTitle}
-          </Button>
-        </Form>
+        <>
+          <Form method="post">
+            <Button type="submit" className="h-11 w-full text-base">
+              {t.discordTitle}
+            </Button>
+          </Form>
+          <Button
+            variant="ghost"
+            className="h-11 text-base underline decoration-foreground/30 underline-offset-4"
+            nativeButton={false}
+            render={<Link to="/apps">{t.notNow}</Link>}
+          />
+        </>
       ) : (
         <p className="text-muted-foreground text-sm">{t.discordOff}</p>
       )}

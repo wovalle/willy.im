@@ -12,14 +12,14 @@ import { PLAIN_DOOR, Says, Scene } from "~/components/doorway"
 export function Hallway({ says, doors, children }: { says: string; doors: ReactNode; children?: ReactNode }) {
   return (
     <section className="bg-card overflow-hidden rounded-2xl ring-1 ring-foreground/10 lg:grid lg:grid-cols-[21rem_1fr]">
-      {/* On a wide screen the guard's wall is as tall as the hallway, and he speaks from below. */}
+      {/* On a wide screen he is closer, his wall is as tall as the hallway, and the doors he points at are the real ones. */}
       <div
-        className="flex flex-col lg:flex-col-reverse lg:bg-(--wall)"
+        className="flex flex-col overflow-hidden lg:flex-col-reverse lg:bg-(--wall)"
         style={{ "--wall": `color-mix(in srgb, ${PLAIN_DOOR} 40%, white)` } as CSSProperties}
       >
-        <Scene app={null} pose="open" />
-        <div className="p-5 lg:pb-4">
-          <Says className="lg:before:top-auto lg:before:-bottom-2">{says}</Says>
+        <Scene app={null} pose="open" className="lg:w-[176%] lg:max-w-none" />
+        <div className="p-5 lg:pb-2">
+          <Says className="lg:before:top-auto lg:before:-bottom-2 lg:before:left-[8.5rem]">{says}</Says>
         </div>
       </div>
       <div className="flex flex-col gap-8 p-5 pt-2 lg:justify-between lg:p-7">
