@@ -5,6 +5,7 @@ import type { Route } from "./+types/user-detail"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
 import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
+import { Row, Rows } from "~/components/rows"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,14 +22,6 @@ import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table"
 import { appContext } from "~/context"
 
 // The systems we know how to talk to. Free text would work — the service just
@@ -102,24 +95,26 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Breadcrumb-as-title: the back link is the trail, the leaf is the h1. */}
-      <div className="flex items-center gap-2">
-        <Avatar userId={user.id} src={user.image} size={32} />
-        <nav aria-label="Breadcrumb" className="flex items-baseline gap-1.5">
-          <Link
-            to="/users"
-            className="text-muted-foreground hover:text-foreground text-xl font-semibold tracking-tight no-underline transition-colors"
-          >
-            People
-          </Link>
-          <span aria-hidden="true" className="text-muted-foreground text-xl font-semibold">
-            /
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight">{user.name || user.email}</h1>
-        </nav>
-        <Form method="post" className="ml-auto">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-2">
+          <Avatar userId={user.id} src={user.image} size={32} />
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-baseline gap-1.5">
+            <Link
+              to="/users"
+              className="text-muted-foreground hover:text-foreground text-xl font-semibold tracking-tight no-underline transition-colors"
+            >
+              People
+            </Link>
+            <span aria-hidden="true" className="text-muted-foreground text-xl font-semibold">
+              /
+            </span>
+            <h1 className="min-w-0 text-xl font-semibold tracking-tight break-words">{user.name || user.email}</h1>
+          </nav>
+        </div>
+        <Form method="post" className="contents">
           <input type="hidden" name="intent" value="sign_out_everywhere" />
-          <Button type="submit" variant="outline" size="sm" disabled={busy}>
-            <LogOut className="size-3.5" />
+          <Button type="submit" variant="outline" disabled={busy} className="h-11 sm:h-9">
+            <LogOut className="size-4" />
             Sign them out everywhere
           </Button>
         </Form>
@@ -137,28 +132,16 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <LinkIdentityForm busy={busy} error={field === "link" ? (error ?? null) : null} />
-
           {identities.length === 0 ? (
             <p className="text-muted-foreground text-sm">No other accounts yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Where</TableHead>
-                  <TableHead>Their ID there</TableHead>
-                  <TableHead>Note</TableHead>
-                  <TableHead>Added</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {identities.map((i) => (
-                  <IdentityRow key={i.id} identity={i} busy={busy} />
-                ))}
-              </TableBody>
-            </Table>
+            <Rows>
+              {identities.map((i) => (
+                <IdentityRow key={i.id} identity={i} busy={busy} />
+              ))}
+            </Rows>
           )}
+          <LinkIdentityForm key={identities.length} busy={busy} error={field === "link" ? (error ?? null) : null} />
         </CardContent>
       </Card>
     </div>
@@ -167,16 +150,21 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
 
 /** Pin an external id to this user: provider + external id + optional label. */
 function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null }) {
-  const selectClass =
-    "border-input bg-transparent focus-visible:ring-ring/50 h-8 rounded-md border px-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:outline-none"
   return (
-    <Form method="post" className="flex flex-col gap-3 rounded-lg border p-4">
+    <Form method="post" aria-labelledby="add-account" className="flex flex-col gap-3 border-t pt-4">
       <input type="hidden" name="intent" value="link" />
-      <fieldset className="m-0 flex min-w-0 flex-wrap items-end gap-2 border-0 p-0">
-        <legend className="sr-only">Add another account</legend>
+      <h3 id="add-account" className="font-medium">
+        Add another account
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="provider">Where</Label>
-          <select id="provider" name="provider" disabled={busy} className={selectClass}>
+          <select
+            id="provider"
+            name="provider"
+            disabled={busy}
+            className="border-input focus-visible:ring-ring/50 h-11 w-full rounded-lg border bg-transparent px-2.5 text-base focus-visible:ring-[3px] focus-visible:outline-none sm:h-9 sm:text-sm"
+          >
             {PROVIDERS.map((p) => (
               <option key={p} value={p}>
                 {PROVIDER_NAMES[p]}
@@ -184,32 +172,33 @@ function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null
             ))}
           </select>
         </div>
-        <div className="flex flex-1 flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="externalId">Their ID there</Label>
           <Input
             id="externalId"
             name="externalId"
             placeholder="U01ABC23DEF"
+            autoCapitalize="none"
             required
             aria-invalid={!!error}
             disabled={busy}
-            className="font-mono"
+            className="h-11 font-mono sm:h-9"
           />
         </div>
-        <div className="flex flex-1 flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="label">Note (optional)</Label>
-          <Input id="label" name="label" placeholder="work Slack" disabled={busy} />
+          <Input id="label" name="label" placeholder="work Slack" disabled={busy} className="h-11 sm:h-9" />
         </div>
-        <Button type="submit" disabled={busy}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-          Add
-        </Button>
-      </fieldset>
+      </div>
       {error ? (
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       ) : null}
+      <Button type="submit" disabled={busy} className="h-11 text-base sm:h-9 sm:self-start sm:text-sm">
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        Add account
+      </Button>
     </Form>
   )
 }
@@ -227,22 +216,18 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
   const submit = useSubmit()
   const provider = PROVIDER_NAMES[identity.provider] ?? identity.provider
   return (
-    <TableRow>
-      <TableCell>
-        <Badge variant="secondary">{provider}</Badge>
-      </TableCell>
-      <TableCell>
-        <code className="font-mono text-xs">{identity.externalId}</code>
-      </TableCell>
-      <TableCell className="text-muted-foreground">{identity.label || "—"}</TableCell>
-      <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
-        {day(identity.createdAt)}
-      </TableCell>
-      <TableCell className="text-right whitespace-nowrap">
+    <Row
+      title={
+        <>
+          {provider}
+          {identity.label ? <Badge variant="secondary">{identity.label}</Badge> : null}
+        </>
+      }
+      actions={
         <AlertDialog>
           <AlertDialogTrigger
             render={
-              <Button variant="ghost" size="sm" className="text-destructive" disabled={busy}>
+              <Button variant="ghost" className="text-destructive h-11 sm:h-8" disabled={busy}>
                 <Trash2 className="size-3.5" />
                 Remove
               </Button>
@@ -268,7 +253,10 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </TableCell>
-    </TableRow>
+      }
+    >
+      <code className="font-mono text-xs break-all">{identity.externalId}</code>
+      <span>Since {day(identity.createdAt)}</span>
+    </Row>
   )
 }

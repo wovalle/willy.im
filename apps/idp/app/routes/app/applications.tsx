@@ -10,23 +10,20 @@ import { first } from "~/lib/login-copy"
 import { doorsOf, type MyApp } from "~/lib/my-apps.server"
 import { day } from "~/lib/day"
 import { fileText, parseUriList } from "~/lib/validate"
-import { Door, Hallway } from "~/components/hallway"
+import { ColorField } from "~/components/color-field"
+import { Greeting, Mosaic, MosaicApp } from "~/components/mosaic"
+import { Row, Rows } from "~/components/rows"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table"
 import { appContext } from "~/context"
 
+/** Tall enough for a thumb. */
+const FIELD = "h-11 sm:h-9"
+
 /** `clientId` is null for an app that is another one at its own address (Ink, in Bender): its settings are that one's. */
-type AdminDoor = { app: MyApp; clientId: string | null; state: string }
+type AdminApp = { app: MyApp; clientId: string | null; note: string | null }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
@@ -36,13 +33,13 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     ctx.services.clients.list(),
   ])
   return {
-    doors: applications
-      .flatMap((application): AdminDoor[] => {
+    apps: applications
+      .flatMap((application): AdminApp[] => {
         const { own, sites } = doorsOf(application)
-        const { clientId, disabled, allowSignup } = application
+        const { clientId, disabled } = application
         return [
-          { app: own, clientId, state: disabled ? "Turned off" : allowSignup ? "Anyone can join" : "By invitation" },
-          ...sites.map((app) => ({ app, clientId: null, state: `Part of ${own.name}` })),
+          { app: own, clientId, note: disabled ? "Turned off" : null },
+          ...sites.map((app) => ({ app, clientId: null, note: `Part of ${own.name}` })),
         ]
       })
       .sort((a, b) => a.app.name.localeCompare(b.app.name)),
@@ -76,11 +73,11 @@ export async function action({ request, context: router }: Route.ActionArgs) {
   return { ...created, field }
 }
 
-const ALL_APPS = "These are all the apps I look after. Which one do I open?"
+const ALL_APPS = "These are all the apps I look after."
 const NO_APPS = "There are no apps yet. Add the first one."
 
 export default function AdminApplications({ loaderData }: Route.ComponentProps) {
-  const { doors, clients } = loaderData
+  const { apps, clients } = loaderData
   const who = first(useRouteLoaderData<typeof layoutLoader>("routes/app/layout")?.name ?? null)
   const actionData = useActionData<typeof action>()
   const nav = useNavigation()
@@ -92,36 +89,42 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
   // null = automatic: open when there's nothing to list, or when a submit
   // produced something to show (validation error, one-time secret).
   const [formOpen, setFormOpen] = useState<boolean | null>(null)
-  const showForm = formOpen ?? (!!actionData || doors.length === 0)
+  const inUse = clients.filter((c) => c.connections)
+  const unused = clients.filter((c) => !c.connections)
+  const showForm = formOpen ?? (!!actionData || apps.length === 0)
 
   return (
     <div className="flex flex-col gap-6">
-      <Hallway
-        says={`Hi${who ? `, ${who}` : ""}. ${doors.length ? ALL_APPS : NO_APPS}`}
-        doors={doors.map(({ app, clientId, state }) => (
-          <Door key={app.href} app={app}>
-            <span className="flex flex-col items-center text-center text-xs">
-              <span className="text-muted-foreground">{state}</span>
+      <Greeting>{`Hi${who ? `, ${who}` : ""}. ${apps.length ? ALL_APPS : NO_APPS}`}</Greeting>
+
+      {apps.length ? (
+        <Mosaic>
+          {apps.map(({ app, clientId, note }) => (
+            <MosaicApp key={app.href} app={app}>
+              {note ? <span className="text-muted-foreground mt-1 text-center text-xs">{note}</span> : null}
               {clientId ? (
-                <Link to={`/apps/${clientId}`} className="py-1.5 font-medium underline underline-offset-4">
+                <Link
+                  to={`/apps/${clientId}`}
+                  className="text-muted-foreground hover:text-foreground flex min-h-11 items-center px-2 text-sm underline underline-offset-4 sm:min-h-9"
+                >
                   Settings<span className="sr-only"> of {app.name}</span>
                 </Link>
               ) : null}
-            </span>
-          </Door>
-        ))}
+            </MosaicApp>
+          ))}
+        </Mosaic>
+      ) : null}
+
+      <Button
+        variant="outline"
+        className="h-11 text-base sm:h-9 sm:self-start sm:text-sm"
+        aria-expanded={showForm}
+        aria-controls="register-application"
+        onClick={() => setFormOpen(!showForm)}
       >
-        <Button
-          variant="outline"
-          className="h-11 self-start text-base lg:h-9 lg:text-sm"
-          aria-expanded={showForm}
-          aria-controls="register-application"
-          onClick={() => setFormOpen(!showForm)}
-        >
-          {showForm ? null : <Plus className="size-4" />}
-          {showForm ? "Cancel new app" : "Add an app"}
-        </Button>
-      </Hallway>
+        {showForm ? null : <Plus className="size-4" />}
+        {showForm ? "Cancel new app" : "Add an app"}
+      </Button>
 
       {showForm ? (
       <Card id="register-application">
@@ -134,13 +137,13 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" name="name" placeholder="Invoices" required disabled={busy} />
+                <Input id="name" name="name" placeholder="Invoices" required disabled={busy} className={FIELD} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="app">
                   Short name <span className="text-muted-foreground font-normal">(its ID for developers, can't change later)</span>
                 </Label>
-                <Input id="app" name="app" placeholder="invoices" required disabled={busy} />
+                <Input id="app" name="app" placeholder="invoices" required disabled={busy} className={FIELD} />
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -154,6 +157,7 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
                 aria-describedby="redirectUris-help"
                 required
                 disabled={busy}
+                className={FIELD}
               />
               <p id="redirectUris-help" className="text-muted-foreground text-xs">
                 Where people land after signing in. Full addresses, separated by spaces or commas.
@@ -162,14 +166,14 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="logo">Logo (SVG)</Label>
-                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} />
+                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} className={FIELD} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="color">Door color</Label>
-                <Input id="color" name="color" placeholder="#2447c4" disabled={busy} />
+                <Label htmlFor="color">Color</Label>
+                <ColorField id="color" disabled={busy} />
               </div>
             </div>
-            <Button type="submit" disabled={busy} className="self-start">
+            <Button type="submit" disabled={busy} className="h-11 text-base sm:h-9 sm:self-start sm:text-sm">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
               Add app
             </Button>
@@ -202,40 +206,50 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
       ) : null}
 
       {clients.length > 0 ? (
-        <section aria-labelledby="connected" className="mt-6 flex flex-col gap-4">
-          <h2 id="connected" className="text-base font-semibold tracking-tight">
-            Connected tools
-          </h2>
-          <p className="text-muted-foreground -mt-3 text-sm">
-            Programs, like Claude, that people let into their apps.
-          </p>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tool</TableHead>
-                <TableHead>People</TableHead>
-                <TableHead>Active connections</TableHead>
-                <TableHead>Last used</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.map((c) => (
-                <TableRow key={c.clientId} className={c.connections ? undefined : "text-muted-foreground"}>
-                  <TableCell>
-                    <span className="font-medium">{c.name?.trim() || c.host || UNNAMED_CLIENT}</span>
-                    {c.name && c.host ? (
-                      <span className="text-muted-foreground block text-xs">{c.host}</span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>{c.people}</TableCell>
-                  <TableCell>{c.connections || "Not in use"}</TableCell>
-                  <TableCell>{c.lastUsedAt ? day(c.lastUsedAt) : "Never"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <section aria-labelledby="connected" className="mt-2 flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="connected" className="text-base font-semibold tracking-tight">
+              Claude and other connected programs
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Someone gave them permission to use an app in their name. They are not apps of yours.
+            </p>
+          </div>
+          <Rows>
+            {inUse.map((c) => (
+              <ClientRow key={c.clientId} client={c} />
+            ))}
+          </Rows>
+          {unused.length ? (
+            <details>
+              <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center text-sm">
+                {unused.length} not in use anymore
+              </summary>
+              <Rows>
+                {unused.map((c) => (
+                  <ClientRow key={c.clientId} client={c} />
+                ))}
+              </Rows>
+            </details>
+          ) : null}
         </section>
       ) : null}
     </div>
+  )
+}
+
+type Client = Route.ComponentProps["loaderData"]["clients"][number]
+
+function ClientRow({ client: c }: { client: Client }) {
+  const people = `${c.people} ${c.people === 1 ? "person" : "people"}`
+  return (
+    <Row
+      className="flex-row items-start justify-between"
+      title={c.name?.trim() || c.host || UNNAMED_CLIENT}
+      actions={<span className="text-muted-foreground text-sm">{c.connections ? people : "Nobody"}</span>}
+    >
+      {c.name && c.host ? <span>{c.host}</span> : null}
+      <span>{c.lastUsedAt ? `Last used ${day(c.lastUsedAt)}` : "Never used"}</span>
+    </Row>
   )
 }

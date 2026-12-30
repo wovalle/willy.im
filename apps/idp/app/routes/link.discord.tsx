@@ -115,6 +115,7 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
           {problem}
         </p>
       ) : null}
+      {linkedId ? null : <p className="text-muted-foreground text-sm">{t.discordWhy}</p>}
       <dl className="flex flex-col gap-2 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground shrink-0">{t.discordAccount}</dt>
@@ -129,7 +130,7 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
       </dl>
       {linkedId ? (
         <>
-          <p className="text-muted-foreground text-sm">{t.discordNoAnswer}</p>
+          <p className="text-muted-foreground text-sm">{t.discordWhy} {t.discordNoAnswer}</p>
           <Button
             variant="outline"
             className="h-11 text-base"

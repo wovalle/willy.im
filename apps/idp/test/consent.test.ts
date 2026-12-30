@@ -9,7 +9,7 @@ import * as schema from "../app/db/schema"
 import type { AuthService } from "../app/lib/auth.server"
 import { clientDisplayName } from "../app/lib/client-display"
 import { openedApps } from "../app/lib/consent.server"
-import { createApplication, createUser } from "./helpers/fixtures"
+import { createApplication, createMember, createUser } from "./helpers/fixtures"
 import { createTestHarness, routerContext, type TestHarness } from "./helpers/harness"
 
 /**
@@ -77,18 +77,11 @@ describe("consent screen", () => {
     expect(html.replace(/<[^>]*>/g, " ")).not.toContain(clientId)
   })
 
-  it("explains more the first time than to someone it knows", async () => {
+  it("says it is the registration, and that it is asked once", async () => {
     const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink" })
     const first = await render({ client_id: clientId })
-    expect(first.text).toContain("All set, Ana. Ink will know this about you. Shall I open?")
-    expect(first.text).toContain("Next time, use this same email,")
-
-    await createUser(h.ctx, ANA)
-    const other = await createApplication(h.ctx, { app: "kasso" })
-    await h.ctx.db.insert(schema.oauthConsent).values({ id: "c", clientId: other.clientId, userId: ANA.id, scopes: [] })
-    const known = await render({ client_id: clientId })
-    expect(known.text).toContain("Hi, Ana. I know you already.")
-    expect(known.text).not.toContain("Next time")
+    expect(first.text).toContain("Hi, Ana. To register you in Ink, I need to share this about you.")
+    expect(first.text).toContain("I only ask the first time.")
   })
 
   it("names a nameless client (dynamic registration, e.g. claude.ai) by its host", async () => {
@@ -246,7 +239,7 @@ describe("an invitation's link", () => {
         }),
       } as never)
       .catch((e: unknown) => e)
-    return answer instanceof Response ? answer.headers.get("location")! : (answer as { state: string }).state
+    return answer instanceof Response ? answer.headers.get("location")! : (answer as { expired: { canAsk: boolean } | null })
   }
 
   it("ends in the app that invited them, signed in or not", async () => {
@@ -260,7 +253,7 @@ describe("an invitation's link", () => {
     const friend = await createUser(h.ctx, { email: "friend@example.com" })
     const stranger = await createUser(h.ctx, { email: "stranger@example.com" })
     for (const user of [null, stranger]) {
-      const login = new URL(await open(user), "https://idp.willy.im")
+      const login = new URL(String(await open(user)), "https://idp.willy.im")
       expect(login.pathname).toBe("/login")
       expect(Object.fromEntries(login.searchParams)).toEqual({ email: "friend@example.com", next: into, invite: "tok" })
     }
@@ -270,8 +263,13 @@ describe("an invitation's link", () => {
   })
 
   it("says so when it no longer works", async () => {
-    expect(await open()).toBe("invalid")
+    expect(await open()).toMatchObject({ expired: null })
+    await createApplication(h.ctx, { app: "acme", name: "Acme" })
     await invite(-1000)
-    expect(await open()).toBe("expired")
+    // Nobody to ask, until the app has an admin.
+    expect(await open()).toMatchObject({ app: { name: "Acme" }, expired: { by: null, asked: false, canAsk: false } })
+    const boss = await createUser(h.ctx, { email: "boss@example.com" })
+    await createMember(h.ctx, { app: "acme", userId: boss.id, role: "admin" })
+    expect(await open()).toMatchObject({ expired: { canAsk: true } })
   })
 })

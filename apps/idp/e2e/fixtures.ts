@@ -28,6 +28,9 @@ export const test = base.extend<Options & Fixtures>({
         await page.setViewportSize(size)
         const path = `${import.meta.dirname}/screenshots/${lang}/${device}/${name}.png`
         await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" })
+        // No page scrolls sideways.
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        expect(extra, `${name} fits a ${device}`).toBeLessThanOrEqual(0)
       }
       await page.setViewportSize(before)
     }),

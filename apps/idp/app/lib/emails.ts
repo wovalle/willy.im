@@ -1,7 +1,12 @@
 import { BRAND } from "./brand"
 import type { Lang } from "./lang"
 
-/** The emails people get from the guard at an app's door: a sign-in code, and an invitation. */
+/**
+ * The emails people get from the guard at an app's door: a sign-in code, an
+ * invitation, and the ask to renew one. Tables, inline styles and one PNG,
+ * because that is what every mail app draws the same: Gmail drops SVG and
+ * Outlook drops rounded corners, and both still read well.
+ */
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -12,52 +17,103 @@ export function sender(from: string, app: string | null): string {
   return app ? `"${app.replace(/["\\<>\p{Cc}]/gu, "")}" <${address}>` : from
 }
 
-const layout = (lang: Lang, body: string) =>
-  `<!DOCTYPE html><html lang="${lang}"><head><meta name="viewport" content="width=device-width"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1.5rem;color:#101830;">${body}</body></html>`
+const INK = "#101830"
+const SOFT = "#5b6478"
+const FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+
+type Shell = {
+  lang: Lang
+  /** What the inbox shows after the subject. */
+  preview: string
+  /** Next to his face. */
+  signed: string
+  /** Where his picture is served from. */
+  origin: string
+  body: string
+}
+
+const row = (html: string, padding = "0 0 16px") => `<tr><td style="padding:${padding};">${html}</td></tr>`
+
+const shell = ({ lang, preview, signed, origin, body }: Shell) => `<!DOCTYPE html>
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:#ffffff;color:${INK};${FONT}">
+<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preview)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:28px 20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:460px;text-align:left;font-size:16px;line-height:24px;color:${INK};${FONT}">
+${row(
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:12px;"><img src="${escapeHtml(origin)}/email/guachi.png" width="48" height="48" alt="" style="display:block;border:0;border-radius:24px;background:#abb1c7;"></td><td style="font-size:14px;line-height:20px;color:${SOFT};${FONT}">${escapeHtml(signed)}</td></tr></table>`,
+  "0 0 20px",
+)}
+${body}
+</table>
+</td></tr></table>
+</body></html>`
+
+const heading = (text: string) =>
+  row(`<h1 style="margin:0;font-size:22px;line-height:29px;font-weight:700;color:${INK};">${escapeHtml(text)}</h1>`, "0 0 10px")
+
+const paragraph = (text: string, lang?: Lang) =>
+  row(`<p style="margin:0;"${lang ? ` lang="${lang}"` : ""}>${escapeHtml(text)}</p>`)
 
 const button = (href: string, label: string) =>
-  `<p><a href="${escapeHtml(href)}" style="display:inline-block;background:#23315e;color:#fff;padding:12px 24px;text-decoration:none;border-radius:8px;margin:8px 0;">${escapeHtml(label)}</a></p>`
+  row(
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#23315e" style="border-radius:10px;background:#23315e;"><a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;${FONT}">${escapeHtml(label)}</a></td></tr></table>`,
+    "8px 0 24px",
+  )
 
-const small = (text: string) => `<p style="color:#666;font-size:14px;">${escapeHtml(text)}</p>`
+const small = (text: string, lang?: Lang) =>
+  row(
+    `<p style="margin:0;font-size:13px;line-height:19px;color:${SOFT};"${lang ? ` lang="${lang}"` : ""}>${escapeHtml(text)}</p>`,
+    "0 0 6px",
+  )
+
+const originOf = (link: string) => new URL(link).origin
 
 const SIGNED = {
-  en: (app: string) => `${BRAND}, the guard at ${app}'s door`,
-  es: (app: string) => `El ${BRAND}, en la puerta de ${app}`,
+  en: (app: string | null) => (app ? `${BRAND}, at ${app}'s door` : BRAND),
+  es: (app: string | null) => (app ? `El ${BRAND}, en la puerta de ${app}` : `El ${BRAND}`),
 } satisfies Record<Lang, unknown>
 
 const CODE = {
   en: {
     subject: (code: string, app: string | null) => (app ? `${code} is your code to enter ${app}` : `${code} is your code`),
-    intro: (app: string | null) => `Here's your code${app ? ` to enter ${app}` : ""}:`,
+    intro: (app: string | null) => `Your code${app ? ` to enter ${app}` : ""}`,
     button: (app: string | null) => (app ? `Enter ${app}` : "Enter"),
-    how: "Type it where I asked you for it, or press this button:",
-    note: "It expires in 10 minutes. Don't share it. If you didn't ask for it, ignore this email.",
+    how: "Type it on the page where you asked for it, or press the button.",
+    note: "It expires in 10 minutes. Don't share it with anyone. If you didn't ask for it, ignore this email.",
   },
   es: {
     subject: (code: string, app: string | null) =>
       app ? `${code} es tu código para entrar a ${app}` : `${code} es tu código`,
-    intro: (app: string | null) => `Este es tu código${app ? ` para entrar a ${app}` : ""}:`,
+    intro: (app: string | null) => `Tu código${app ? ` para entrar a ${app}` : ""}`,
     button: (app: string | null) => (app ? `Entrar a ${app}` : "Entrar"),
-    how: "Escríbelo donde te lo pedí, o toca este botón:",
-    note: "Vence en 10 minutos. No lo compartas. Si no lo pediste, ignora este correo.",
+    how: "Escríbelo en la página donde lo pediste, o toca el botón.",
+    note: "Vence en 10 minutos. No lo compartas con nadie. Si no lo pediste, ignora este correo.",
   },
 } satisfies Record<Lang, unknown>
 
 /** The code to type, and a button that carries it: one email, both ways in. */
 export function codeEmail(input: { lang: Lang; app: string | null; code: string; link: string }) {
-  const { lang, app } = input
+  const { lang, app, code, link } = input
   const t = CODE[lang]
   return {
-    subject: t.subject(input.code, app),
-    html: layout(
+    subject: t.subject(code, app),
+    html: shell({
       lang,
-      `<p>${escapeHtml(t.intro(app))}</p>
-      <p style="font-size:1.75rem;font-weight:700;letter-spacing:0.25em;margin:0.5rem 0;">${input.code}</p>
-      <p>${escapeHtml(t.how)}</p>
-      ${button(input.link, t.button(app))}
-      <p>${escapeHtml(app ? SIGNED[lang](app) : lang === "es" ? `El ${BRAND}` : BRAND)}</p>
-      ${small(t.note)}`,
-    ),
+      preview: t.how,
+      signed: SIGNED[lang](app),
+      origin: originOf(link),
+      body: [
+        heading(t.intro(app)),
+        row(
+          `<div style="padding:16px 0;border-radius:12px;background:#eef1f8;text-align:center;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;text-indent:8px;color:${INK};">${escapeHtml(code)}</div>`,
+          "6px 0 16px",
+        ),
+        paragraph(t.how),
+        button(link, t.button(app)),
+        small(t.note),
+      ].join("\n"),
+    }),
   }
 }
 
@@ -66,19 +122,47 @@ export function codeEmail(input: { lang: Lang; app: string | null; code: string;
  * says which one the invited person reads.
  */
 export function inviteEmail(input: { app: string; invitedBy: string | null; link: string }) {
-  const { app, invitedBy } = input
-  const es = `${invitedBy ? `${invitedBy} te invitó` : "Te invitaron"} a ${app} y ya estás en la lista. Entra con esta misma dirección de correo y te dejo pasar.`
-  const en = `${invitedBy ? `${invitedBy} invited you` : "You're invited"} to ${app}, and you're on the list. Enter with this same email address and I'll let you in.`
+  const { app, invitedBy, link } = input
+  const es = `${invitedBy ? `${invitedBy} te envió` : "Te enviaron"} una invitación a ${app}`
+  const en = `${invitedBy ? `${invitedBy} sent you` : "You got"} an invitation to ${app}. Go in with this same email address, so I can confirm it's you.`
   return {
-    subject: `Te invitaron a ${app} / You're invited to ${app}`,
-    html: layout(
-      "es",
-      `<p>${escapeHtml(es)}</p>
-      <p lang="en">${escapeHtml(en)}</p>
-      ${button(input.link, `Entrar a ${app} / Enter ${app}`)}
-      <p>${escapeHtml(SIGNED.es(app))}<br><span lang="en">${escapeHtml(SIGNED.en(app))}</span></p>
-      ${small("La invitación vence en 7 días. Si no la esperabas, ignora este correo.")}
-      <div lang="en">${small("The invitation expires in 7 days. If you weren't expecting it, ignore this email.")}</div>`,
-    ),
+    subject: `Invitación a ${app} / Invitation to ${app}`,
+    html: shell({
+      lang: "es",
+      preview: `${es}.`,
+      signed: SIGNED.es(app),
+      origin: originOf(link),
+      body: [
+        heading(es),
+        paragraph("Entra con este mismo correo, para confirmar que eres tú."),
+        button(link, `Entrar a ${app}`),
+        small("Vence en 7 días. Si no la esperabas, ignora este correo."),
+        row(`<div style="border-top:1px solid #e3e7f0;font-size:0;line-height:0;">&nbsp;</div>`, "14px 0 0"),
+        small(en, "en"),
+        small("It expires in 7 days. If you weren't expecting it, ignore this email.", "en"),
+      ].join("\n"),
+    }),
+  }
+}
+
+/** To whoever invited someone whose invitation expired, when that person asks for a new one. */
+export function renewalEmail(input: { app: string; email: string; link: string }) {
+  const { app, email, link } = input
+  return {
+    subject: `${email} necesita una invitación nueva a ${app} / needs a new invitation to ${app}`,
+    html: shell({
+      lang: "es",
+      preview: "La que tenía venció. Si la aceptas, le llega una nueva.",
+      signed: SIGNED.es(app),
+      origin: originOf(link),
+      body: [
+        heading(`${email} necesita una invitación nueva a ${app}`),
+        paragraph("La que tenía venció. Si la aceptas, le llega una nueva a ese mismo correo."),
+        button(link, "Revisar y enviar"),
+        small("Si no conoces a esta persona, ignora este correo y no entra nadie."),
+        row(`<div style="border-top:1px solid #e3e7f0;font-size:0;line-height:0;">&nbsp;</div>`, "14px 0 0"),
+        small(`${email} needs a new invitation to ${app}. Theirs expired. If you accept, a new one goes to that same email. If you don't know them, ignore this email.`, "en"),
+      ].join("\n"),
+    }),
   }
 }

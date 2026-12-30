@@ -31,7 +31,9 @@ export function Doorway(props: {
       <div className="sm:bg-card flex w-full max-w-md flex-col overflow-hidden sm:max-w-sm sm:rounded-2xl sm:ring-1 sm:ring-foreground/10">
         <Scene app={app} pose={pose} />
         <div className="flex flex-col gap-4 p-5">
-          <Says refuses={refuses}>{says}</Says>
+          <Says refuses={refuses} bold={app?.name}>
+            {says}
+          </Says>
           {children}
         </div>
       </div>
@@ -40,8 +42,27 @@ export function Doorway(props: {
   )
 }
 
-/** What the guard says: the page's heading. A new line pops in. */
-export function Says({ refuses, className, children }: { refuses?: boolean; className?: string; children: string }) {
+const LETTER = /[\p{L}\p{N}]/u
+
+/** `text` with the first `name` that stands on its own in bold. */
+function withBold(text: string, name: string): ReactNode {
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    const end = at + name.length
+    if (LETTER.test(text.charAt(at - 1)) || LETTER.test(text.charAt(end))) continue
+    return (
+      <>
+        {text.slice(0, at)}
+        <strong className="font-bold">{name}</strong>
+        {text.slice(end)}
+      </>
+    )
+  }
+  return text
+}
+
+/** What the guard says: the page's heading, with the app's name in bold. A new line pops in. */
+export function Says(props: { refuses?: boolean; bold?: string | null; className?: string; children: string }) {
+  const { refuses, bold, className, children } = props
   return (
     <div
       key={children}
@@ -53,7 +74,9 @@ export function Says({ refuses, className, children }: { refuses?: boolean; clas
         className,
       )}
     >
-      <h1 className="relative text-lg leading-snug font-medium break-words">{children}</h1>
+      <h1 className="relative text-lg leading-snug font-normal break-words">
+        {bold ? withBold(children, bold) : children}
+      </h1>
     </div>
   )
 }
@@ -105,6 +128,21 @@ export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; 
             <Arm pose={pose} />
           </g>
         </g>
+      </g>
+    </svg>
+  )
+}
+
+/** Only his face and collar, for where there is no door. */
+export function GuardFace({ className }: { className?: string }) {
+  return (
+    <svg viewBox="46 40 108 108" aria-hidden="true" className={cn("block", className)}>
+      <rect x="46" y="40" width="108" height="108" fill="#abb1c7" />
+      <path d="M42 214c0-46 22-62 58-62s58 16 58 62v12H42z" fill={UNIFORM} transform="translate(0 -20)" />
+      <rect x="87" y="110" width="26" height="30" rx="11" fill="#8f5732" />
+      <path d="M80 136l20 18 20-18-8-6-12 9-12-9z" fill="#e9edf7" />
+      <g className="guard-head">
+        <Head />
       </g>
     </svg>
   )

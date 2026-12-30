@@ -37,7 +37,7 @@ test("someone with a few apps", async ({ page, lang, t, shot }) => {
 
 test("someone with no apps yet", async ({ page, lang, t, shot }) => {
   await signIn(page, t, `nuevo-${lang}@example.com`)
-  await onPage(page, t.appsNone("Pedro Marte", `nuevo-${lang}@example.com`))
+  await expect(page.getByRole("heading", { name: t.appsNone("Pedro Marte") })).toBeVisible()
   await shot(page, "home-empty")
 })
 
@@ -65,6 +65,11 @@ test("the console", async ({ page, lang, t, shot }) => {
   for (const section of ["members", "access", "workspaces", "keys", "activity"]) {
     await open(page, `/apps/taller?section=${section}`)
     await shot(page, `admin-app-${section}`)
+    const adder = page.locator("summary").filter({ hasText: /^(Add a member|Create a key)$/ })
+    if (await adder.count()) {
+      await adder.click()
+      await shot(page, `admin-app-${section}-add`)
+    }
   }
   await open(page, "/users")
   await shot(page, "admin-people")

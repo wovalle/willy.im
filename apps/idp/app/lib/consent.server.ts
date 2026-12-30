@@ -20,6 +20,8 @@ export type ConsentClient = {
   logo: string | null
   /** Its door. */
   color: string | null
+  /** Where it gives help: an email or a page (lib/help.ts). */
+  help: string | null
   /** False for a client_id nobody registered. */
   known: boolean
   /** One of our applications, not a client that registered itself (Claude). */
@@ -53,7 +55,7 @@ export async function consentClient(
         .where(eq(schema.oauthClient.clientId, clientId))
         .limit(1)
     : []
-  if (!row) return { name: UNNAMED_CLIENT, host: null, logo: null, color: null, known: false, own: false }
+  if (!row) return { name: UNNAMED_CLIENT, host: null, logo: null, color: null, help: null, known: false, own: false }
 
   const raw = unwrapJson(row.redirectUris)
   const redirectUris = Array.isArray(raw) ? raw.filter((u): u is string => typeof u === "string") : []
@@ -68,7 +70,7 @@ export async function consentClient(
   const site = own ? meta.sites.find((site) => site.host === host) : undefined
   const look = site ?? { name: null, logo: own ? row.icon : null, color: own ? meta.color : null }
   const name = look.name ?? clientDisplayName(client)
-  return { name, host: host === name ? null : host, logo: logoSrc(look.logo), color: look.color, known: true, own }
+  return { name, host: host === name ? null : host, logo: logoSrc(look.logo), color: look.color, help: own ? meta.help : null, known: true, own }
 }
 
 /** The app of ours that a sign-in page's query leads to; null when it leads to none. */
@@ -79,16 +81,6 @@ export async function destinationApp(
   const { clientId, redirectUri } = destination(search)
   const client = await consentClient(ctx, clientId, redirectUri)
   return client.own ? client : null
-}
-
-/** Whether this person has let any app in before: the first time, there is more to explain. */
-export async function hasConsented(ctx: BaseServiceContext, userId: string): Promise<boolean> {
-  const [consent] = await ctx.db
-    .select({ id: schema.oauthConsent.id })
-    .from(schema.oauthConsent)
-    .where(eq(schema.oauthConsent.userId, userId))
-    .limit(1)
-  return !!consent
 }
 
 /** An app as the door shows it. */

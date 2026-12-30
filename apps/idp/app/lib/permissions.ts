@@ -61,14 +61,23 @@ export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
   "member:manage": "Change or remove members, and who is in each workspace",
   "apikey:read": "See this app's API keys",
   "apikey:create": "Create API keys",
-  "apikey:revoke": "Cancel API keys for good",
+  "apikey:revoke": "Turn off API keys for good",
   "userkey:read": "See the keys people made",
   "userkey:create": "Create keys for people",
-  "userkey:revoke": "Cancel people's keys for good",
+  "userkey:revoke": "Turn off people's keys for good",
   "userkey:validate": "Check if a person's key works",
   "identity:resolve": "Look up who someone is on Slack, WhatsApp, Telegram or Discord",
   "audit:read": "See the activity",
   "user:impersonate": "Act as a member (only works for Guachi's own admins)",
+}
+
+/** What `permissionGroups` calls them, as the console says it. */
+export const APP_PERMISSION_GROUPS: Record<string, string> = {
+  App: "The app",
+  Workspace: "Workspaces",
+  Member: "Members",
+  Apikey: "API keys, for programs",
+  Userkey: "Keys people make for themselves",
 }
 
 export type AppRole = keyof (typeof appRbac)["roles"] & string

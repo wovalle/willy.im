@@ -16,6 +16,8 @@ export type ApplicationSummary = {
   /** The text of an SVG file, in the column where other clients have the address of theirs. */
   logo: string | null
   color: string | null
+  /** Where it gives help: an email or a page. */
+  help: string | null
   /** What it is called at other addresses. */
   sites: AppConfig["sites"]
   app: string | null
@@ -58,6 +60,7 @@ export async function listApplications(ctx: BaseServiceContext): Promise<Applica
       name: r.name,
       logo: r.icon,
       color: meta.color,
+      help: meta.help,
       sites: meta.sites,
       app: meta.app,
       allowSignup: meta.allow_signup,

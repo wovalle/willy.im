@@ -43,7 +43,7 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
   const accountActive = pathname.startsWith("/account")
 
   return (
-    <div lang={lang} className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 p-6">
+    <div lang={lang} className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
       {impersonating ? (
         <div
           role="status"

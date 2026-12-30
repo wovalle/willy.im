@@ -4,14 +4,8 @@ import type { Route } from "./+types/users"
 import { consoleContext } from "~/lib/console.server"
 import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table"
+import { Badge } from "~/components/ui/badge"
+import { Rows } from "~/components/rows"
 import { appContext } from "~/context"
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
@@ -25,48 +19,29 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-xl font-semibold tracking-tight">People</h1>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Email</TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead>Email confirmed</TableHead>
-            <TableHead>Joined</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {users.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={4} className="text-muted-foreground">
-                Nobody yet.
-              </TableCell>
-            </TableRow>
-          ) : (
-            users.map((u) => (
-              <TableRow key={u.id}>
-                <TableCell>
-                  {/* The email is the row's handle into the user's detail view, where
-                      a superadmin manages their linked identities. */}
-                  <Link
-                    to={`/users/${u.id}`}
-                    className="flex items-center gap-2 font-medium underline decoration-foreground/30 underline-offset-4"
-                  >
-                    <Avatar userId={u.id} src={u.image} size={24} />
-                    {u.email}
-                  </Link>
-                </TableCell>
-                <TableCell>{u.name}</TableCell>
-                <TableCell>
-                  {u.emailVerified ? "Yes" : "No"}
-                </TableCell>
-                <TableCell className="text-muted-foreground text-xs">
-                  {day(u.createdAt)}
-                </TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+      {users.length === 0 ? (
+        <p className="text-muted-foreground text-sm">Nobody yet.</p>
+      ) : (
+        <Rows>
+          {users.map((u) => (
+            <li key={u.id}>
+              {/* Into their detail view, where a superadmin manages their linked identities. */}
+              <Link
+                to={`/users/${u.id}`}
+                className="hover:bg-muted/50 focus-visible:ring-ring flex items-center gap-3 p-3 no-underline outline-none focus-visible:ring-3"
+              >
+                <Avatar userId={u.id} src={u.image} size={36} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium">{u.name || u.email}</span>
+                  {u.name ? <span className="text-muted-foreground truncate text-sm">{u.email}</span> : null}
+                </span>
+                {u.emailVerified ? null : <Badge variant="outline">Email not confirmed</Badge>}
+                <span className="text-muted-foreground hidden shrink-0 text-sm sm:block">Joined {day(u.createdAt)}</span>
+              </Link>
+            </li>
+          ))}
+        </Rows>
+      )}
     </div>
   )
 }

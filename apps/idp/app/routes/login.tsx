@@ -7,6 +7,7 @@ import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
 import { consentClient } from "~/lib/consent.server"
 import { googleConfigured } from "~/lib/google.server"
+import { helpHref } from "~/lib/help"
 import { langCookie, langOf } from "~/lib/lang"
 import { clientLog } from "~/lib/log"
 import { loginCopy, REFUSED, signInErrorText, type SignInError } from "~/lib/login-copy"
@@ -48,7 +49,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
     wayBack: asking ? back : null,
-    app: app && { name: app.name, logo: app.logo, color: app.color, inviteOnly: policy?.open === false },
+    app: app && { name: app.name, logo: app.logo, color: app.color, help: app.help, inviteOnly: policy?.open === false },
     invitation:
       invitation && invitation.applicationId === policy?.app && invitation.expiresAt.getTime() > Date.now()
         ? { by: invitation.invitedBy }
@@ -89,7 +90,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const errorText = error && !refused && signInErrorText(t, appName, error, error.sending ? t.sendFailed : t.failed)
 
   function says() {
-    if (refused) return t.notOnList(appName)
+    if (refused) return t.notFoundUser(appName)
     if (step === "code") return t.codeSent(email)
     if (app && invitation) return t.holdInvited(app.name, invitation.by)
     if (app?.inviteOnly) return t.holdInviteOnly(app.name)
@@ -229,6 +230,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
         </p>
       ) : null}
 
+      {refused ? <p className="text-muted-foreground text-sm">{t.notFoundUserHint}</p> : null}
+
       {step === "email" ? (
         <>
           {google ? (
@@ -284,7 +287,18 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
             {t.passkey}
           </Button>
-          <p className="text-muted-foreground text-center text-sm">{t.firstTime(google)}</p>
+          {!refused ? (
+            <p className="text-muted-foreground text-center text-sm">{t.firstTime(google)}</p>
+          ) : app?.help ? (
+            <Button
+              variant="ghost"
+              className={QUIET}
+              nativeButton={false}
+              render={<a href={helpHref(app.help)}>{t.help(app.name)}</a>}
+            />
+          ) : (
+            <p className="text-muted-foreground text-center text-sm">{t.helpAsk(appName)}</p>
+          )}
         </>
       ) : (
         <form
@@ -308,8 +322,12 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             required
             disabled={busy}
             autoFocus
+            aria-describedby="code-hint"
             className="h-14 text-center font-mono text-2xl indent-[0.4em] tracking-[0.4em] md:text-2xl"
           />
+          <p id="code-hint" className="text-muted-foreground text-sm">
+            {t.codeHint}
+          </p>
           <Button type="submit" disabled={busy || code.length < CODE_LENGTH} className={BIG}>
             {pending === "code" ? <Loader2 className="size-4 animate-spin" /> : null}
             {t.confirmCode}

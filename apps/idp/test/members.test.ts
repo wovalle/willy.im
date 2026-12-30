@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import * as schema from "../app/db/schema"
 import { listAuditForApp } from "../app/lib/audit.server"
 import type { IdpPrincipal } from "../app/lib/caller.server"
-import { claimInvitationsForUser } from "../app/lib/members.server"
+import { askForRenewal, claimInvitationsForUser } from "../app/lib/members.server"
 import { APP_PERMISSIONS } from "../app/lib/permissions"
 import type { ResourceLister } from "../app/lib/resources.server"
 import {
@@ -163,6 +163,43 @@ describe("members.invite and invitations", () => {
     const services = await servicesOf(h, root)
     expect(await services.invitations.resend({ id: invitation.id })).toEqual({ ok: true })
     expect(Date.parse((await pending())[0].expiresAt)).toBeGreaterThan(Date.now() + 60_000)
+  })
+
+  it("asks whoever invited them for a new invitation, once, and only when it expired", async () => {
+    await invite()
+    const [{ id }] = await pending()
+    const { applicationInvitation: table } = schema
+    const [{ token }] = await h.ctx.db.select({ token: table.token }).from(table)
+    const ask = () => askForRenewal(h.ctx, { origin: "https://idp.test", token })
+    const mails = () => h.logs.filter((l) => l.message.startsWith("[invite] renewal link"))
+
+    expect(await ask()).toBe(false)
+    await h.ctx.db.update(table).set({ expiresAt: new Date(Date.now() - 1000) })
+    expect(await ask()).toBe(true)
+    expect(await ask()).toBe(true)
+    expect(mails().map((l) => l.message)).toEqual([
+      `[invite] renewal link for inviter@acme.test: https://idp.test/invite/renew/${id}`,
+    ])
+
+    // Accepting sends it to the invited email, and they could ask again next time.
+    await (await servicesOf(h, root)).invitations.resend({ id })
+    expect(h.logs.at(-1)?.message).toContain("accept link for newcomer@acme.test")
+    expect(await ask()).toBe(false)
+    await h.ctx.db.update(table).set({ expiresAt: new Date(Date.now() - 1000) })
+    await ask()
+    expect(mails()).toHaveLength(2)
+  })
+
+  it("asks the app's admins when a key sent the invitation, and nobody when there are none", async () => {
+    await invite({}, root)
+    const { applicationInvitation: table } = schema
+    await h.ctx.db.update(table).set({ expiresAt: new Date(Date.now() - 1000), invitedByUserId: null })
+    const [{ token }] = await h.ctx.db.select({ token: table.token }).from(table)
+    const ask = () => askForRenewal(h.ctx, { origin: "https://idp.test", token })
+    expect(await ask()).toBe(false)
+    await createMember(h.ctx, { app: "acme", userId: inviter.id, role: "admin" })
+    expect(await ask()).toBe(true)
+    expect(h.logs.at(-1)?.message).toContain("renewal link for inviter@acme.test")
   })
 
   it("404s resending an invitation that isn't this app's", async () => {

@@ -1,0 +1,1 @@
+ALTER TABLE `application_invitation` ADD `renewal_requested_at` integer;

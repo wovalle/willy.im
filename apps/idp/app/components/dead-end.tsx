@@ -10,6 +10,7 @@ export function DeadEnd({ lang, missing, detail }: { lang: Lang; missing: boolea
   const t = loginCopy[lang]
   return (
     <Doorway lang={lang} app={null} pose="stop" says={missing ? t.notFound : t.broken}>
+      {missing ? <p className="text-muted-foreground text-sm">{t.notFoundHint}</p> : null}
       {detail ? <p className="text-muted-foreground text-sm break-words">{detail}</p> : null}
       {missing ? (
         <Button className="h-11 text-base" nativeButton={false} render={<Link to="/">{t.toApps}</Link>} />

@@ -1,10 +1,10 @@
-import { eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { Resend } from "resend"
 
 import * as schema from "../db/schema"
 import { getApplicationByApp } from "./admin.server"
 import { clientDisplayName } from "./client-display"
-import { inviteEmail, sender } from "./emails"
+import { inviteEmail, renewalEmail, sender } from "./emails"
 import type { BaseServiceContext } from "./services"
 
 /** Normalize an email for storage and matching (the invite↔user join key). */
@@ -20,6 +20,17 @@ export async function resolveUserByEmail(ctx: BaseServiceContext, email: string)
     .where(eq(schema.user.email, normalizeEmail(email)))
     .limit(1)
   return u ?? null
+}
+
+/** An invitation as whoever renews it sees it. */
+export async function getInvitation(ctx: BaseServiceContext, id: string) {
+  const { applicationInvitation: table } = schema
+  const [row] = await ctx.db
+    .select({ email: table.email, app: table.applicationId })
+    .from(table)
+    .where(eq(table.id, id))
+    .limit(1)
+  return row ?? null
 }
 
 /** An invitation by its link's token, with the name of whoever sent it; null for a key, or no name. */
@@ -75,25 +86,77 @@ export async function claimInvitationsForUser(
   ctx.logger.info("invites.claimed", { userId: user.id, count: invites.length })
 }
 
+async function send(ctx: BaseServiceContext, to: string, app: string, email: { subject: string; html: string }, log: string) {
+  const env = ctx.getAppEnv()
+  if (env.APP_ENV !== "production" || !env.RESEND_TOKEN) {
+    ctx.logger.info(log)
+    return
+  }
+  const resend = new Resend(env.RESEND_TOKEN)
+  await resend.emails.send({ from: sender(env.EMAIL_FROM, app), to, ...email })
+}
+
+/** An app by the name people know it by, not its key. */
+async function appName(ctx: BaseServiceContext, app: string) {
+  const application = await getApplicationByApp(ctx, app)
+  return application ? clientDisplayName(application) : app
+}
+
 export async function sendInviteEmail(
   ctx: BaseServiceContext,
   args: { origin: string; email: string; token: string; app: string },
 ) {
-  const env = ctx.getAppEnv()
   const link = `${args.origin}/invite/accept?token=${encodeURIComponent(args.token)}`
-  const [application, invitation] = await Promise.all([
-    getApplicationByApp(ctx, args.app),
-    getInvitationByToken(ctx, args.token),
-  ])
-  // By the name people know it by, not its key.
-  const app = application ? clientDisplayName(application) : args.app
-  const { subject, html } = inviteEmail({ app, invitedBy: invitation?.invitedBy ?? null, link })
+  const [app, invitation] = await Promise.all([appName(ctx, args.app), getInvitationByToken(ctx, args.token)])
+  const email = inviteEmail({ app, invitedBy: invitation?.invitedBy ?? null, link })
+  await send(ctx, args.email, app, email, `[invite] accept link for ${args.email}: ${link}`)
+}
 
-  if (env.APP_ENV !== "production" || !env.RESEND_TOKEN) {
-    ctx.logger.info(`[invite] accept link for ${args.email}: ${link}`)
-    return
+/** Who hears that an invitation needs renewing: whoever sent it, or the app's admins when that was a key. */
+export async function whoRenews(
+  ctx: BaseServiceContext,
+  invitation: { applicationId: string; invitedByUserId: string | null },
+): Promise<string[]> {
+  const { user, applicationMember: member } = schema
+  const rows = invitation.invitedByUserId
+    ? await ctx.db.select({ email: user.email }).from(user).where(eq(user.id, invitation.invitedByUserId))
+    : await ctx.db
+        .select({ email: user.email })
+        .from(member)
+        .innerJoin(user, eq(user.id, member.userId))
+        .where(and(eq(member.applicationId, invitation.applicationId), eq(member.role, "admin")))
+  return rows.map((row) => row.email)
+}
+
+/**
+ * Someone with an expired invitation asks for a new one. Nothing changes until
+ * whoever invites accepts (routes/invite.renew.tsx), and the new one goes to the
+ * invited email, never to whoever is asking: a leaked link gets nothing. Asking
+ * again sends nothing more. False when there is nobody to ask.
+ */
+export async function askForRenewal(ctx: BaseServiceContext, args: { origin: string; token: string }): Promise<boolean> {
+  const invitation = await getInvitationByToken(ctx, args.token)
+  if (!invitation || invitation.expiresAt.getTime() > Date.now()) return false
+  const people = await whoRenews(ctx, invitation)
+  if (people.length === 0) return false
+
+  const { applicationInvitation: table } = schema
+  const [first] = await ctx.db
+    .update(table)
+    .set({ renewalRequestedAt: new Date() })
+    .where(and(eq(table.id, invitation.id), isNull(table.renewalRequestedAt)))
+    .returning({ id: table.id })
+  if (!first) return true
+
+  const app = await appName(ctx, invitation.applicationId)
+  const link = `${args.origin}/invite/renew/${invitation.id}`
+  const email = renewalEmail({ app, email: invitation.email, link })
+  try {
+    await Promise.all(people.map((to) => send(ctx, to, app, email, `[invite] renewal link for ${to}: ${link}`)))
+  } catch (error) {
+    // Nobody heard: let them ask again.
+    await ctx.db.update(table).set({ renewalRequestedAt: null }).where(eq(table.id, invitation.id))
+    throw error
   }
-
-  const resend = new Resend(env.RESEND_TOKEN)
-  await resend.emails.send({ from: sender(env.EMAIL_FROM, app), to: args.email, subject, html })
+  return true
 }

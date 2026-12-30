@@ -130,24 +130,6 @@
     }
 }
 
-/* An app's door in the hallway (components/hallway.tsx). The hinges are on the
-   right, as in the guard's scene, and there is light behind it. */
-.door {
-  display: block;
-  aspect-ratio: 5 / 7;
-  padding: 5px 5px 0;
-  border-radius: 4px 4px 0 0;
-  background: #eceef5;
-  box-shadow: 0 7px 0 -1px oklch(1 0 0 / 10%);
-}
-.door:focus-visible { outline: 3px solid var(--ring); outline-offset: 4px; }
-.door-way { display: block; height: 100%; background: #ffe9b0; perspective: 32rem; }
-.door-leaf { transform-origin: 100% 50%; }
-@media (prefers-reduced-motion: no-preference) {
-  .door-leaf { transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
-  .door:is(:hover, :focus-visible, :active) .door-leaf { transform: rotateY(24deg); }
-}
-
 /* The guard at the door (components/doorway.tsx) is never quite still: he sways,
    bobs, tilts his head and blinks. Only for people who don't ask for less motion. */
 .guard-sway,

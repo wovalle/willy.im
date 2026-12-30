@@ -4,6 +4,8 @@ export default [
   route("login", "routes/login.tsx"),
   route("login/verify", "routes/login.verify.tsx"),
   route("invite/accept", "routes/invite.accept.tsx"),
+  // Whoever invited someone sends them a new one, when theirs expired.
+  route("invite/renew/:id", "routes/invite.renew.tsx"),
   // Self-service identity linking. Public entry point (it bounces to /login),
   // because the whole point is that bender can hand the URL to someone it does
   // not know yet.
