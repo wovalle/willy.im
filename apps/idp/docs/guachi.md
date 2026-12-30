@@ -42,8 +42,6 @@ He speaks in the first person, in Spanish (with *tú*) and in English. One rule 
 - **Keep him small.** He is the guard, not the show. One of him on a page, and no jokes beside a form.
 - **The door is for the way in.** Signing in to an app shows him at that app's door: its color, its
   logo and its name. Everywhere else there is only his face, next to what he says.
-- **Not on an invitation.** Its email, its pages and its code are the app's own: its door with
-  nobody in front, or its icon, and the app's name on the browser tab.
 - **Poses** (`components/doorway.tsx`): hand up while he asks or can't let someone in, list in hand
   while he checks, arm out when the door is open.
 - **Mark** (`components/guachi-mark.tsx`): his cap and face, in gold.

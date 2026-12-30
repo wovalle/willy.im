@@ -16,7 +16,7 @@ import { Doorway } from "~/components/doorway"
 import { Button } from "~/components/ui/button"
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageTitle(loginCopy[loaderData?.lang ?? "en"].title, loaderData?.invited ? loaderData.app?.name : null)
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].title)
 }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
@@ -30,7 +30,6 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     lang: langOf(request),
     app: app && { name: app.name, logo: app.logo, color: app.color },
     wayBack: back,
-    invited: params.has("invite"),
   }
 }
 
@@ -74,7 +73,6 @@ export default function LoginVerify({ loaderData }: Route.ComponentProps) {
     <Doorway
       lang={lang}
       app={app}
-      own={loaderData.invited}
       pose={error ? "stop" : "list"}
       says={error ? t.linkFailed : t.signingIn}
       refuses={!!error}

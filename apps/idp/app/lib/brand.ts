@@ -7,8 +7,7 @@
  * sign-in pages, and never asks anyone to sign in with him or
  * to have an account of his. He signs as "Guachi", in Spanish "El Guachi".
  *
- * The emails and the pages of an invitation are the app's own, without him
- * (emails.ts, `own` in components/doorway.tsx).
+ * The emails are the app's own and don't mention him (emails.ts).
  *
  * Who he is, how he talks and how he looks: docs/guachi.md.
  *
@@ -19,5 +18,4 @@
  */
 export const BRAND = "Guachi"
 
-/** A page's title in the browser. `app`: the page is that app's own. */
-export const pageTitle = (title: string, app?: string | null) => [{ title: `${title} · ${app ?? BRAND}` }]
+export const pageTitle = (title: string) => [{ title: `${title} · ${BRAND}` }]
