@@ -38,6 +38,4 @@ export default [
     route("users/:userId", "routes/app/user-detail.tsx"),
     route("account", "routes/app/account.tsx"),
   ]),
-
-  route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig

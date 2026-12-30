@@ -19,7 +19,7 @@ async function signIn(page: Page, t: LoginCopy, email: string) {
 /** Opens `path` and waits until it answers. */
 async function open(page: Page, path: string) {
   await page.goto(path)
-  await expect(page.locator("h1").first()).toBeVisible()
+  await expect(page.locator("h1, h2").first()).toBeVisible()
   await page.waitForLoadState("networkidle")
 }
 

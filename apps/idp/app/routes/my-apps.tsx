@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, redirect, useRevalidator } from "react-router"
-import { Fingerprint, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 import type { Route } from "./+types/my-apps"
 import { authClient } from "~/lib/auth-client"
@@ -9,8 +9,6 @@ import { langOf } from "~/lib/lang"
 import { loginCopy, signInErrorText, type SignInError } from "~/lib/login-copy"
 import { appsOf } from "~/lib/my-apps.server"
 import { Doorway } from "~/components/doorway"
-import { Door, Hallway } from "~/components/hallway"
-import { LanguageSwitch } from "~/components/language-switch"
 import { Button } from "~/components/ui/button"
 import { appContext } from "~/context"
 
@@ -38,7 +36,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   }
 }
 
-const LINK = "text-muted-foreground h-11 underline decoration-foreground/30"
+const LINK = "text-muted-foreground h-11"
 
 export default function MyApps({ loaderData }: Route.ComponentProps) {
   const { lang, apps, name, email, hasPasskey } = loaderData
@@ -65,15 +63,43 @@ export default function MyApps({ loaderData }: Route.ComponentProps) {
     window.location.assign("/login")
   }
 
-  const more = (
-    <div className="flex flex-col gap-4">
+  return (
+    <Doorway
+      lang={lang}
+      app={null}
+      pose={apps.length ? "open" : "stop"}
+      says={apps.length ? t.appsHeading(name) : t.appsNone(name)}
+    >
+      {apps.length ? (
+        <ul className="grid grid-cols-3 gap-x-2 gap-y-4">
+          {apps.map((app) => (
+            <li key={app.href}>
+              <a href={app.href} className="flex flex-col items-center gap-2 rounded-lg py-1 text-sm font-medium">
+                <span
+                  aria-hidden="true"
+                  className="bg-secondary flex size-16 items-center justify-center rounded-2xl text-2xl font-semibold text-white"
+                  style={{ backgroundColor: app.color ?? undefined }}
+                >
+                  {app.logo ? (
+                    <img src={app.logo} alt="" referrerPolicy="no-referrer" className="size-10 object-contain" />
+                  ) : (
+                    app.name[0].toUpperCase()
+                  )}
+                </span>
+                <span className="max-w-full truncate">{app.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {added ? (
         <p className="text-sm" role="status">
           {t.passkeyAdded}
         </p>
       ) : hasPasskey ? null : (
         <Button variant="outline" className="h-11 text-base" onClick={addPasskey} disabled={!!pending}>
-          {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
+          {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : null}
           {t.addPasskey}
         </Button>
       )}
@@ -84,27 +110,12 @@ export default function MyApps({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       <div className="flex flex-wrap justify-center">
+        <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/name">{t.rename}</Link>} />
         <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/account">{t.account}</Link>} />
         <Button variant="link" className={LINK} onClick={signOut} disabled={!!pending}>
           {t.signOut}
         </Button>
       </div>
-    </div>
-  )
-
-  if (!apps.length)
-    return (
-      <Doorway lang={lang} app={null} pose="stop" says={t.appsNone(name, email)}>
-        {more}
-      </Doorway>
-    )
-
-  return (
-    <main id="main" lang={lang} className="mx-auto flex min-h-svh max-w-4xl flex-col items-center p-3 sm:justify-center sm:p-6">
-      <Hallway says={t.appsHeading(name)} doors={apps.map((app) => <Door key={app.href} app={app} />)}>
-        {more}
-      </Hallway>
-      <LanguageSwitch lang={lang} />
-    </main>
+    </Doorway>
   )
 }

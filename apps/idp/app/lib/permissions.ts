@@ -48,29 +48,6 @@ export const APP_PERMISSIONS = appRbac.permissions
 
 export type AppPermission = (typeof APP_PERMISSIONS)[number]
 
-/** What each one lets someone do, in the console. */
-export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
-  "app:read": "See the app's settings",
-  "app:update": "Change the app's settings",
-  "app:delete": "Delete the app",
-  "workspace:read": "See workspaces",
-  "workspace:create": "Add workspaces",
-  "workspace:delete": "Delete workspaces",
-  "member:read": "See members",
-  "member:invite": "Invite members",
-  "member:manage": "Change or remove members, and who is in each workspace",
-  "apikey:read": "See this app's API keys",
-  "apikey:create": "Create API keys",
-  "apikey:revoke": "Cancel API keys for good",
-  "userkey:read": "See the keys people made",
-  "userkey:create": "Create keys for people",
-  "userkey:revoke": "Cancel people's keys for good",
-  "userkey:validate": "Check if a person's key works",
-  "identity:resolve": "Look up who someone is on Slack, WhatsApp, Telegram or Discord",
-  "audit:read": "See the activity",
-  "user:impersonate": "Act as a member (only works for Guachi's own admins)",
-}
-
 export type AppRole = keyof (typeof appRbac)["roles"] & string
 
 /** Is `value` a permission this IdP knows about? */

@@ -13,7 +13,6 @@ import { dropExpiredSignedQuery, withoutCode } from "~/lib/oauth-query"
 import { wayBack } from "~/lib/way-back.server"
 import { appContext } from "~/context"
 import { Doorway } from "~/components/doorway"
-import { Button } from "~/components/ui/button"
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageTitle(loginCopy[loaderData?.lang ?? "en"].title)
@@ -85,11 +84,9 @@ export default function LoginVerify({ loaderData }: Route.ComponentProps) {
               ? t.linkSpent
               : signInErrorText(t, app?.name ?? null, error)}
           </p>
-          <Button
-            className="h-11 text-base"
-            nativeButton={false}
-            render={<a href={`/login${withoutCode(params)}`}>{t.newCode}</a>}
-          />
+          <a href={`/login${withoutCode(params)}`} className="text-sm underline underline-offset-4">
+            {t.signInAgain}
+          </a>
         </>
       ) : (
         <Loader2 className="text-muted-foreground size-5 animate-spin" />

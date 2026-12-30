@@ -2,8 +2,8 @@ import { Link } from "react-router"
 
 import type { Route } from "./+types/users"
 import { consoleContext } from "~/lib/console.server"
-import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
+import { Badge } from "~/components/ui/badge"
 import {
   Table,
   TableBody,
@@ -24,13 +24,13 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
   const { users } = loaderData
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold tracking-tight">People</h1>
+      <h1 className="text-lg font-semibold tracking-tight">Users</h1>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Email</TableHead>
             <TableHead>Name</TableHead>
-            <TableHead>Email confirmed</TableHead>
+            <TableHead>Verified</TableHead>
             <TableHead>Joined</TableHead>
           </TableRow>
         </TableHeader>
@@ -38,7 +38,7 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
           {users.length === 0 ? (
             <TableRow>
               <TableCell colSpan={4} className="text-muted-foreground">
-                Nobody yet.
+                No users yet.
               </TableCell>
             </TableRow>
           ) : (
@@ -49,18 +49,18 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
                       a superadmin manages their linked identities. */}
                   <Link
                     to={`/users/${u.id}`}
-                    className="flex items-center gap-2 font-medium underline decoration-foreground/30 underline-offset-4"
+                    className="flex items-center gap-2 font-medium underline-offset-4 hover:underline"
                   >
                     <Avatar userId={u.id} src={u.image} size={24} />
                     {u.email}
                   </Link>
                 </TableCell>
-                <TableCell>{u.name}</TableCell>
+                <TableCell>{u.name || "—"}</TableCell>
                 <TableCell>
-                  {u.emailVerified ? "Yes" : "No"}
+                  {u.emailVerified ? <Badge variant="secondary">verified</Badge> : "—"}
                 </TableCell>
                 <TableCell className="text-muted-foreground text-xs">
-                  {day(u.createdAt)}
+                  {new Date(u.createdAt).toLocaleDateString()}
                 </TableCell>
               </TableRow>
             ))

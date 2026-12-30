@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Meet Guachi</title>
+<meta name="claude:search" content="Brand and redesign review for Guachi, the watchman at the door of a set of apps: his persona, voice, colors and poses, before and after screenshots of every sign-in and admin screen on a phone and a computer, and the list of labels that were rewritten.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<style>
+:root{--night:#0c1226;--wall:#151d3b;--uni:#23315e;--star:#ffd66b;--light:#ffe9b0;--ink:#f7f8fc;--soft:#a8b2d1}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;color-scheme:dark;background:var(--night);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,64px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:700}h2{font-size:clamp(28px,3.6vw,38px);line-height:1.1;font-weight:700}h3{font-size:19px;font-weight:600}
+.soft{color:var(--soft)}svg,img{display:block;max-width:100%}
+/* hero */
+.hero{background:#abb1c7;color:#101830;padding-block:0}.hero .in{display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(16px,4vw,56px);align-items:end}
+.hero>.in>svg{width:100%}.say{padding-block:40px}.bub{position:relative;background:#fff;border-radius:22px;padding:26px 28px}
+.bub:before{content:"";position:absolute;left:-9px;bottom:56px;width:22px;height:22px;background:#fff;border-radius:4px;rotate:45deg}
+.bub p{font-size:19px;margin-top:12px}
+@media(max-width:760px){.hero .in{grid-template-columns:1fr;gap:0}.hero>.in>svg{order:2}.say{padding:24px 0 14px}.bub:before{left:92px;bottom:-9px}}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}.four p{color:var(--soft)}
+@media(max-width:760px){.four{grid-template-columns:1fr 1fr;gap:18px}}
+.rule{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:40px}
+.rule>div{background:var(--wall);border-radius:18px;overflow:hidden}.rule .q{margin:20px;background:#fff;color:#101830;border-radius:14px;padding:14px 16px;font-size:18px;font-weight:500}
+.rule .b{margin:20px;background:var(--star);color:#101830;border-radius:10px;padding:12px;text-align:center;font-weight:600}.rule p{padding:18px 20px 0;font-size:18px;font-weight:600}
+@media(max-width:600px){.rule{grid-template-columns:1fr}}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);margin-top:20px;border-radius:18px;overflow:hidden}.sw div{padding:56px 14px 12px;font-size:14px}.sw b{display:block;font-size:15px}
+@media(max-width:600px){.sw{grid-template-columns:repeat(3,1fr)}}
+.poses{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:20px}.poses figure{margin:0;background:var(--wall);border-radius:18px;overflow:hidden}.poses figcaption{padding:12px 16px;font-weight:500}
+@media(max-width:600px){.poses{gap:8px}.poses figcaption{padding:8px;font-size:14px}}
+/* pictures */
+.gold{background:var(--star);color:#101830}.gold .tag{background:#101830;color:#fff}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-top:14px}.pair figure{margin:0}
+.tag{display:inline-block;background:var(--uni);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600;margin-bottom:8px}.tag.now{background:var(--star);color:#101830}
+.pair a{display:block;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #ffffff2b}.pair img{width:100%;height:auto}
+a:focus-visible,button:focus-visible{outline:3px solid var(--star);outline-offset:3px}
+.big{margin-top:22px}.big .pair{grid-template-columns:1fr}.big figure:first-child{max-width:62%}@media(max-width:760px){.big figure:first-child{max-width:100%}}
+.bar{position:sticky;top:0;z-index:2;background:var(--night);padding:12px max(5vw,16px);display:flex;gap:10px;flex-wrap:wrap;border-block:1px solid #ffffff1f}
+.seg{display:flex;background:var(--wall);border-radius:12px;padding:4px}.seg button{font:600 16px Geist,system-ui,sans-serif;color:var(--soft);background:none;border:0;border-radius:9px;min-height:44px;padding:0 16px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--star);color:#101830}
+#list{display:grid;gap:48px 40px}#list.phone{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+/* words */
+.w{display:grid;grid-template-columns:minmax(0,11em) 1fr 1fr;gap:4px 20px;padding:13px 0;border-top:1px solid #10183030}.w s{text-decoration:none;opacity:.72}.w b{font-weight:600}
+@media(max-width:700px){.w{grid-template-columns:1fr}.w s:before{content:"Was: "}.w b:before{content:"Now: "}}
+.w em{font-style:normal;font-weight:600}.sum{display:flex;gap:28px;flex-wrap:wrap;margin:18px 0 26px}.sum b{display:block;font-size:44px;line-height:1}
+ul{margin:14px 0 0;padding-left:1.2em}li{margin:6px 0}
+/* The guard at the door (components/doorway.tsx) is never quite still: he sways,
+   bobs, tilts his head and blinks. Only for people who don't ask for less motion. */
+.guard-sway,
+.guard-bob,
+.guard-head,
+.guard-arm {
+  transform-box: view-box;
+}
+.guard-sway { transform-origin: 100px 214px; }
+.guard-head { transform-origin: 100px 128px; }
+.guard-arm { transform-origin: 142px 206px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guard-sway { animation: guard-sway 4.8s ease-in-out infinite alternate; }
+  .guard-bob { animation: guard-bob 3s ease-in-out infinite; }
+  .guard-head { animation: guard-head 7s ease-in-out infinite; }
+  .guard-arm { animation: guard-arm 2.4s ease-in-out infinite alternate; }
+  .guard-lids { animation: guard-lids 6s step-end infinite; }
+}
+
+@keyframes guard-sway {
+  from { transform: rotate(-0.7deg); }
+  to { transform: rotate(0.7deg); }
+}
+@keyframes guard-bob {
+  50% { transform: translateY(-3px); }
+}
+@keyframes guard-head {
+  0%, 58%, 82%, 100% { transform: none; }
+  66%, 74% { transform: rotate(-5deg); }
+}
+@keyframes guard-arm {
+  to { transform: rotate(-3deg); }
+}
+@keyframes guard-lids {
+  0%, 32.5%, 82.5%, 88.5% { opacity: 0; }
+  30%, 80%, 86% { opacity: 1; }
+}
+
+</style></head><body>
+<header class="band hero"><div class="in"><svg viewBox="0 0 360 214" aria-hidden="true"><rect width="360" height="214" fill="#2c3c72"/><rect width="360" height="214" fill="#fff" opacity=".6"/><rect y="190" width="360" height="24" fill="#2c3c72" opacity=".5"/><rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9"/><rect x="212" y="22" width="106" height="168" fill="#ffe9b0"/><path d="M212 190h70l10 24H176z" fill="#ffe9b0" opacity=".55"/><g transform="matrix(.7 0 0 1.05 95.4 -5.3)"><rect x="212" y="22" width="106" height="168" fill="#2c3c72"/><rect x="226" y="134" width="78" height="44" rx="3" fill="none" stroke="#fff" stroke-width="2" opacity=".3"/><circle cx="222" cy="126" r="4" fill="#ffd66b"/><path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" transform="translate(92 -379) scale(2.4)" fill="#ffd66b"/></g><g class="guard-sway"><g class="guard-bob"><path d="M42 214c0-46 22-62 58-62s58 16 58 62v12H42z" fill="#23315e" />
+          <rect x="87" y="122" width="26" height="36" rx="11" fill="#8f5732" />
+          <path d="M80 154l20 20 20-20-8-6-12 11-12-11z" fill="#e9edf7" />
+          <path d="M96 172h8l4 42v12H92v-12z" fill="#101830" />
+          <path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd66b" /><g class="guard-head"><g transform="translate(44 34) scale(3.5)">
+      <rect x="9" y="16" width="14" height="7" fill="#141414" />
+      <path fill="#a9693f" fill-rule="evenodd" d="M7.300 15.300C10.100 14.700 13 14.400 16 14.400s5.900.3 8.700.9C24.500 22.800 21.300 27 16 27s-8.500-4.200-8.700-11.700Zm5.450 1.700a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 12.750 17Zm6.500 0a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 19.250 17Z" />
+      <g class="guard-lids" opacity="0">
+        <path d="M11.5 16.8H14v4.6h-2.5zM18 16.8h2.5v4.6H18z" fill="#a9693f" />
+        <path d="M11.6 19.8h2.3M18.1 19.8h2.3" stroke="#141414" stroke-width=".8" stroke-linecap="round" />
+      </g>
+      <path d="M13.6 23.3q2.4 1.5 4.8 0" fill="none" stroke="#141414" stroke-width=".9" stroke-linecap="round" />
+      <rect x="13" y="6" width="6" height="5" fill="#ffd66b" />
+      <path fill="#1a2547" fill-rule="evenodd" d="M6.2 8.7C9 6 12.3 4.800 16 4.800s7 1.200 9.800 3.900c.6.6.5 1.500-.2 1.900-.6.4-1 .8-1.200 1.600H7.600c-.2-.8-.6-1.200-1.200-1.600-.7-.4-.8-1.300-.2-1.900ZM16 6.600l-.75 1.500-1.650.25 1.200 1.150-.3 1.650 1.500-.8 1.500.8-.3-1.650 1.200-1.150-1.650-.25Z" />
+      <path fill="#101830" d="M5 12.500c3.400-.9 7.200-1.300 11-1.300s7.600.4 11 1.300a1 1 0 0 1-.5 1.950c-3.200-.85-6.800-1.250-10.500-1.250s-7.300.4-10.500 1.250A1 1 0 0 1 5 12.500Z" />
+    </g></g><g class="guard-arm">
+          <path d="M140 196l44-22" stroke="#23315e" stroke-width="20" stroke-linecap="round" />
+          <path d="M190 171l18-7" stroke="#a9693f" stroke-width="7" stroke-linecap="round" />
+          <circle cx="190" cy="171" r="11" fill="#a9693f" />
+        </g></g></g></svg><div class="say"><div class="bub"><h1>Hi, I’m Guachi.</h1><p>I’m the watchman at the door of your apps. I check who’s there, and I open.</p></div></div></div></header>
+
+<section class="band"><div class="in">
+<div class="four"><div><h3>Calm</h3><p>Nothing is an emergency at his door.</p></div><div><h3>Knows people</h3><p>First names, and he remembers you.</p></div><div><h3>On your side</h3><p>If you can’t go in, he says what to do.</p></div><div><h3>Brief</h3><p>One thing at a time. No jokes about problems.</p></div></div>
+<div class="rule"><div><p>He has the personality</p><div class="q">These are your apps. Which one do I open?</div></div><div><p>The buttons say exactly what they do</p><div class="b">Email me a code</div></div></div>
+<div class="sw"><div style="background:#0c1226;box-shadow:inset 0 0 0 1px #ffffff2b"><b>Night</b>#0c1226</div><div style="background:#151d3b"><b>Wall</b>#151d3b</div><div style="background:#23315e"><b>Uniform</b>#23315e</div><div style="background:#ffd66b;color:#101830"><b>Star</b>#ffd66b</div><div style="background:#ffe9b0;color:#101830"><b>Light</b>#ffe9b0</div></div>
+<div class="poses"><figure><svg viewBox="0 0 360 214" aria-hidden="true"><rect width="360" height="214" fill="#0d6e68"/><rect width="360" height="214" fill="#fff" opacity=".6"/><rect y="190" width="360" height="24" fill="#0d6e68" opacity=".5"/><rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9"/><rect x="212" y="22" width="106" height="168" fill="#0d6e68"/><rect x="226" y="134" width="78" height="44" rx="3" fill="none" stroke="#fff" stroke-width="2" opacity=".3"/><circle cx="222" cy="126" r="4" fill="#ffd66b"/><path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" transform="translate(92 -379) scale(2.4)" fill="#ffd66b"/><g class="guard-sway"><g class="guard-bob"><path d="M42 214c0-46 22-62 58-62s58 16 58 62v12H42z" fill="#23315e" />
+          <rect x="87" y="122" width="26" height="36" rx="11" fill="#8f5732" />
+          <path d="M80 154l20 20 20-20-8-6-12 11-12-11z" fill="#e9edf7" />
+          <path d="M96 172h8l4 42v12H92v-12z" fill="#101830" />
+          <path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd66b" /><g class="guard-head"><g transform="translate(44 34) scale(3.5)">
+      <rect x="9" y="16" width="14" height="7" fill="#141414" />
+      <path fill="#a9693f" fill-rule="evenodd" d="M7.300 15.300C10.100 14.700 13 14.400 16 14.400s5.900.3 8.700.9C24.500 22.800 21.300 27 16 27s-8.500-4.200-8.700-11.700Zm5.450 1.700a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 12.750 17Zm6.500 0a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 19.250 17Z" />
+      <g class="guard-lids" opacity="0">
+        <path d="M11.5 16.8H14v4.6h-2.5zM18 16.8h2.5v4.6H18z" fill="#a9693f" />
+        <path d="M11.6 19.8h2.3M18.1 19.8h2.3" stroke="#141414" stroke-width=".8" stroke-linecap="round" />
+      </g>
+      <path d="M13.6 23.3q2.4 1.5 4.8 0" fill="none" stroke="#141414" stroke-width=".9" stroke-linecap="round" />
+      <rect x="13" y="6" width="6" height="5" fill="#ffd66b" />
+      <path fill="#1a2547" fill-rule="evenodd" d="M6.2 8.7C9 6 12.3 4.800 16 4.800s7 1.200 9.800 3.900c.6.6.5 1.500-.2 1.900-.6.4-1 .8-1.200 1.600H7.600c-.2-.8-.6-1.200-1.200-1.600-.7-.4-.8-1.300-.2-1.900ZM16 6.600l-.75 1.500-1.650.25 1.200 1.150-.3 1.650 1.500-.8 1.500.8-.3-1.650 1.200-1.150-1.650-.25Z" />
+      <path fill="#101830" d="M5 12.500c3.400-.9 7.200-1.300 11-1.300s7.600.4 11 1.300a1 1 0 0 1-.5 1.950c-3.200-.85-6.800-1.250-10.500-1.250s-7.300.4-10.500 1.250A1 1 0 0 1 5 12.500Z" />
+    </g></g><g class="guard-arm">
+          <path d="M142 206l30-34" stroke="#23315e" stroke-width="20" stroke-linecap="round" />
+          <path
+            d="M168 146v-16M175 144v-19M182 145v-17M189 149v-12M164 158l-7-8"
+            stroke="#a9693f"
+            stroke-width="6.5"
+            stroke-linecap="round"
+          />
+          <rect x="163" y="142" width="29" height="27" rx="11" fill="#a9693f" />
+        </g></g></g></svg><figcaption>Asks</figcaption></figure><figure><svg viewBox="0 0 360 214" aria-hidden="true"><rect width="360" height="214" fill="#6a1f55"/><rect width="360" height="214" fill="#fff" opacity=".6"/><rect y="190" width="360" height="24" fill="#6a1f55" opacity=".5"/><rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9"/><rect x="212" y="22" width="106" height="168" fill="#6a1f55"/><rect x="226" y="134" width="78" height="44" rx="3" fill="none" stroke="#fff" stroke-width="2" opacity=".3"/><circle cx="222" cy="126" r="4" fill="#ffd66b"/><path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" transform="translate(92 -379) scale(2.4)" fill="#ffd66b"/><g class="guard-sway"><g class="guard-bob"><path d="M42 214c0-46 22-62 58-62s58 16 58 62v12H42z" fill="#23315e" />
+          <rect x="87" y="122" width="26" height="36" rx="11" fill="#8f5732" />
+          <path d="M80 154l20 20 20-20-8-6-12 11-12-11z" fill="#e9edf7" />
+          <path d="M96 172h8l4 42v12H92v-12z" fill="#101830" />
+          <path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd66b" /><g class="guard-head"><g transform="translate(44 34) scale(3.5)">
+      <rect x="9" y="16" width="14" height="7" fill="#141414" />
+      <path fill="#a9693f" fill-rule="evenodd" d="M7.300 15.300C10.100 14.700 13 14.400 16 14.400s5.900.3 8.700.9C24.500 22.800 21.300 27 16 27s-8.500-4.200-8.700-11.700Zm5.450 1.700a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 12.750 17Zm6.500 0a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 19.250 17Z" />
+      <g class="guard-lids" opacity="0">
+        <path d="M11.5 16.8H14v4.6h-2.5zM18 16.8h2.5v4.6H18z" fill="#a9693f" />
+        <path d="M11.6 19.8h2.3M18.1 19.8h2.3" stroke="#141414" stroke-width=".8" stroke-linecap="round" />
+      </g>
+      <path d="M13.6 23.3q2.4 1.5 4.8 0" fill="none" stroke="#141414" stroke-width=".9" stroke-linecap="round" />
+      <rect x="13" y="6" width="6" height="5" fill="#ffd66b" />
+      <path fill="#1a2547" fill-rule="evenodd" d="M6.2 8.7C9 6 12.3 4.800 16 4.800s7 1.200 9.800 3.900c.6.6.5 1.500-.2 1.900-.6.4-1 .8-1.200 1.600H7.600c-.2-.8-.6-1.200-1.200-1.600-.7-.4-.8-1.300-.2-1.900ZM16 6.600l-.75 1.500-1.650.25 1.200 1.150-.3 1.650 1.500-.8 1.500.8-.3-1.650 1.200-1.150-1.650-.25Z" />
+      <path fill="#101830" d="M5 12.500c3.400-.9 7.200-1.300 11-1.300s7.600.4 11 1.300a1 1 0 0 1-.5 1.950c-3.200-.85-6.800-1.250-10.500-1.250s-7.300.4-10.500 1.250A1 1 0 0 1 5 12.500Z" />
+    </g></g><g class="guard-arm">
+          <path d="M146 214l-6-26" stroke="#23315e" stroke-width="20" stroke-linecap="round" />
+          <g transform="rotate(8 146 182)">
+            <rect x="124" y="156" width="44" height="54" rx="4" fill="#c99b63" />
+            <rect x="128" y="163" width="36" height="43" rx="2" fill="#fff" />
+            <path d="M134 173h24M134 182h24M134 191h15" stroke="#9aa0ad" stroke-width="3" stroke-linecap="round" />
+          </g>
+          <circle cx="128" cy="196" r="9" fill="#a9693f" />
+        </g></g></g></svg><figcaption>Checks his list</figcaption></figure><figure><svg viewBox="0 0 360 214" aria-hidden="true"><rect width="360" height="214" fill="#2447c4"/><rect width="360" height="214" fill="#fff" opacity=".6"/><rect y="190" width="360" height="24" fill="#2447c4" opacity=".5"/><rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9"/><rect x="212" y="22" width="106" height="168" fill="#ffe9b0"/><path d="M212 190h70l10 24H176z" fill="#ffe9b0" opacity=".55"/><g transform="matrix(.7 0 0 1.05 95.4 -5.3)"><rect x="212" y="22" width="106" height="168" fill="#2447c4"/><rect x="226" y="134" width="78" height="44" rx="3" fill="none" stroke="#fff" stroke-width="2" opacity=".3"/><circle cx="222" cy="126" r="4" fill="#ffd66b"/><path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" transform="translate(92 -379) scale(2.4)" fill="#ffd66b"/></g><g class="guard-sway"><g class="guard-bob"><path d="M42 214c0-46 22-62 58-62s58 16 58 62v12H42z" fill="#23315e" />
+          <rect x="87" y="122" width="26" height="36" rx="11" fill="#8f5732" />
+          <path d="M80 154l20 20 20-20-8-6-12 11-12-11z" fill="#e9edf7" />
+          <path d="M96 172h8l4 42v12H92v-12z" fill="#101830" />
+          <path d="M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd66b" /><g class="guard-head"><g transform="translate(44 34) scale(3.5)">
+      <rect x="9" y="16" width="14" height="7" fill="#141414" />
+      <path fill="#a9693f" fill-rule="evenodd" d="M7.300 15.300C10.100 14.700 13 14.400 16 14.400s5.900.3 8.700.9C24.500 22.800 21.300 27 16 27s-8.500-4.200-8.700-11.700Zm5.450 1.700a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 12.750 17Zm6.500 0a1.050 1.050 0 0 0-1.050 1.050v2.100a1.050 1.050 0 0 0 2.100 0v-2.100A1.050 1.050 0 0 0 19.250 17Z" />
+      <g class="guard-lids" opacity="0">
+        <path d="M11.5 16.8H14v4.6h-2.5zM18 16.8h2.5v4.6H18z" fill="#a9693f" />
+        <path d="M11.6 19.8h2.3M18.1 19.8h2.3" stroke="#141414" stroke-width=".8" stroke-linecap="round" />
+      </g>
+      <path d="M13.6 23.3q2.4 1.5 4.8 0" fill="none" stroke="#141414" stroke-width=".9" stroke-linecap="round" />
+      <rect x="13" y="6" width="6" height="5" fill="#ffd66b" />
+      <path fill="#1a2547" fill-rule="evenodd" d="M6.2 8.7C9 6 12.3 4.800 16 4.800s7 1.200 9.800 3.900c.6.6.5 1.500-.2 1.900-.6.4-1 .8-1.200 1.600H7.600c-.2-.8-.6-1.200-1.200-1.600-.7-.4-.8-1.300-.2-1.900ZM16 6.600l-.75 1.500-1.650.25 1.200 1.150-.3 1.650 1.500-.8 1.500.8-.3-1.650 1.200-1.150-1.650-.25Z" />
+      <path fill="#101830" d="M5 12.500c3.400-.9 7.200-1.300 11-1.300s7.600.4 11 1.300a1 1 0 0 1-.5 1.950c-3.200-.85-6.800-1.250-10.500-1.250s-7.300.4-10.500 1.250A1 1 0 0 1 5 12.500Z" />
+    </g></g><g class="guard-arm">
+          <path d="M140 196l44-22" stroke="#23315e" stroke-width="20" stroke-linecap="round" />
+          <path d="M190 171l18-7" stroke="#a9693f" stroke-width="7" stroke-linecap="round" />
+          <circle cx="190" cy="171" r="11" fill="#a9693f" />
+        </g></g></g></svg><figcaption>Opens</figcaption></figure></div>
+<p class="soft" style="margin-top:14px">He breathes, blinks and looks around. A door opens a little under your pointer. Nothing else moves.</p>
+</div></section>
+
+<section class="band" style="background:var(--wall)"><div class="in"><h2>Your home, with your apps</h2>
+<div class="big"><div class="pair"><figure><span class="tag">Before</span><a href="img/before/willy-home-computer.webp"><img src="img/before/willy-home-computer.webp" alt="Before: a black table of applications" width="1280" height="800"></a></figure><figure><span class="tag now">After</span><a href="img/after/willy-hover-computer.webp"><img src="img/after/willy-hover-computer.webp" alt="After: a door for each app, with the guard; the pointer is on the third door, which opens" width="3360" height="2100"></a></figure></div></div>
+<div class="pair" style="max-width:640px;margin-top:28px"><figure><span class="tag">Before</span><a href="img/before/willy-home-phone.webp"><img loading="lazy" src="img/before/willy-home-phone.webp" alt="Before, on a phone" width="412" height="839"></a></figure><figure><span class="tag now">After</span><a href="img/after/willy-home-phone.webp"><img loading="lazy" src="img/after/willy-home-phone.webp" alt="After, on a phone" width="412" height="1236"></a></figure></div>
+</div></section>
+
+<section><div class="band" style="padding-bottom:18px"><div class="in"><h2>Every other screen</h2><p class="soft" style="margin-top:8px">Taken from the running app, with made-up apps and people.</p></div></div>
+<div class="bar"><div class="seg" role="group" aria-label="Screen size"><button id="d-phone" data-d="phone">Phone</button><button id="d-computer" data-d="computer">Computer</button></div><div class="seg" role="group" aria-label="Language"><button id="l-es" data-l="es">Español</button><button id="l-en" data-l="en">English</button></div></div>
+<div class="band" style="padding-top:28px"><div class="in" id="list"></div></div></section>
+
+<section class="band gold"><div class="in"><h2>A separate agent read every label</h2>
+<div class="sum"><div><b>49</b>screens read</div><div><b>39</b>things found</div><div><b>5</b>were wrong</div><div><b>37</b>fixed</div></div>
+<div id="words"></div>
+<h3 style="margin-top:32px">Left as it was</h3><ul><li>A long email address with a hyphen can break over two lines in his bubble.</li><li>When you add an app, the door color is a code like #2447c4, with no sample beside it.</li></ul>
+</div></section>
+<script>{
+const S=[["home", "Your apps", "What everyone but you sees at idp.willy.im", 1], ["home-empty", "No apps yet", "", 1], ["login", "At an app’s door", "", 1], ["login-plain", "At his own door", "", 1], ["code", "The code", "", 1], ["name", "First time: your name", "", 1], ["consent", "Going in", "", 1], ["connect", "Claude asks to connect", "", 1], ["invite", "Invited", "", 1], ["invite-only", "By invitation only", "", 1], ["refused", "Not on the list", "", 1], ["invite-dead", "A used invitation", "", 1], ["link-dead", "A used email link", "", 1], ["not-found", "Page not found", "", 1], ["account", "Your account", "Was English only", 1], ["rename", "Change your name", "", 1], ["discord", "Connect Discord", "Was English only, and named Bender", 1], ["code-email", "Email: your code", "", 1], ["invite-email", "Email: invitation", "", 1], ["admin-add-app", "Admin: add an app", "", 0], ["admin-app", "Admin: an app’s settings", "", 0], ["admin-app-members", "Admin: members", "", 0], ["admin-app-access", "Admin: permissions", "", 0], ["admin-app-workspaces", "Admin: workspaces", "", 0], ["admin-app-keys", "Admin: API keys", "", 0], ["admin-app-activity", "Admin: activity", "", 0], ["admin-people", "Admin: people", "", 0], ["admin-person", "Admin: one person", "", 0]],W=[["Code email", "Here’s the code I asked you for… If you didn’t ask for it", "Here’s your code to enter Colmado. Don’t share it."], ["No apps yet", "You’re not on any app’s list yet. Ask to be invited with this email.", "You have no apps yet. Go to the one you want, or ask to be invited as ana@…"], ["Going in", "It also opens the other apps I look after.", "Use this same email, here and in the other apps I look after."], ["Used invitation", "If you used it before, just enter.", "It was already used, or there’s a newer one in your email."], ["Workspaces", "No members yet (under three members)", "Nobody is in a workspace yet."], ["Login", "I already use fingerprint, face or PIN", "Use my fingerprint, face or PIN"], ["Login", "Hold on. Before you go into Colmado…", "Hold on, I’m Guachi. Before you go into Colmado…"], ["Login", "First time? This is the way in too.", "First time? It’s the same steps."], ["Code", "Enter Colmado (one step too early)", "Confirm code"], ["Your name", "It’s you, thanks. What’s your name?", "Thanks, now I know it’s you. What’s your name?"], ["Change name", "¿Cómo te digo?", "¿Qué nombre quieres que vean en tus apps?"], ["Used link", "Try again", "Get a new code"], ["Invitation", "Entrar / Enter", "Entrar a Finca / Enter Finca"], ["Discord", "Connect your account", "Connect your Discord account"], ["Account", "Name it, so you can tell it apart", "Name of this device"], ["Admin", "Save the door", "Save name, logo and color"], ["Admin", "Impersonate, and Act as a member", "Act as them, everywhere"], ["Admin", "Members hold a granted subset", "Members can do only what you tick."], ["Admin", "Rotate secret", "Replace secret, and it says sign-in stops until the app has the new one"], ["Admin", "app:update", "Change the app’s settings, with app:update beside it"]],Z={"before/es-home-empty-phone": [412, 839], "before/en-admin-app-members-phone": [412, 1091], "before/en-invite-phone": [412, 839], "before/en-code-computer": [1280, 800], "before/en-admin-people-phone": [412, 902], "before/en-invite-email-phone": [412, 839], "before/es-connect-phone": [412, 839], "before/en-home-empty-computer": [1280, 800], "before/es-name-phone": [412, 839], "before/es-invite-dead-computer": [1280, 800], "before/es-invite-only-phone": [412, 839], "before/es-refused-computer": [1280, 800], "before/en-not-found-phone": [412, 839], "before/en-admin-app-workspaces-computer": [1280, 800], "before/en-name-phone": [412, 839], "before/en-admin-app-access-computer": [1280, 800], "before/en-code-phone": [412, 839], "before/en-invite-computer": [1280, 800], "before/es-login-plain-computer": [1280, 800], "before/es-code-computer": [1280, 800], "before/en-admin-app-computer": [1280, 1064], "before/en-admin-app-access-phone": [412, 839], "before/es-name-computer": [1280, 800], "before/es-invite-email-computer": [1280, 800], "before/en-account-computer": [1280, 800], "before/en-login-plain-phone": [412, 839], "before/en-login-phone": [412, 839], "before/en-not-found-computer": [1280, 800], "before/en-consent-phone": [412, 839], "before/es-login-computer": [1280, 800], "before/es-consent-computer": [1280, 800], "before/en-invite-dead-computer": [1280, 800], "before/en-login-plain-computer": [1280, 800], "before/es-rename-phone": [412, 839], "before/en-rename-computer": [1280, 800], "before/es-code-phone": [412, 839], "before/es-refused-phone": [412, 839], "before/en-code-email-computer": [1280, 800], "before/en-home-phone": [412, 839], "before/en-admin-person-phone": [412, 839], "before/en-code-email-phone": [412, 839], "before/es-code-email-computer": [1280, 800], "before/es-rename-computer": [1280, 800], "before/es-not-found-phone": [412, 839], "before/en-admin-people-computer": [1280, 902], "before/en-home-computer": [1280, 800], "before/en-admin-app-workspaces-phone": [412, 839], "before/en-invite-dead-phone": [412, 839], "before/en-admin-app-phone": [412, 1297], "before/en-admin-add-app-computer": [1280, 1131], "before/es-invite-phone": [412, 839], "before/en-admin-app-activity-phone": [412, 839], "before/es-home-computer": [1280, 809], "before/en-consent-computer": [1280, 800], "before/en-admin-app-keys-phone": [412, 839], "before/en-rename-phone": [412, 839], "before/en-link-dead-phone": [412, 839], "before/es-login-phone": [412, 839], "before/en-refused-phone": [412, 839], "before/es-account-phone": [412, 839], "before/en-invite-email-computer": [1280, 800], "before/en-admin-add-app-phone": [412, 1259], "before/es-account-computer": [1280, 800], "before/willy-home-phone": [412, 839], "before/es-home-empty-computer": [1280, 800], "before/en-invite-only-computer": [1280, 800], "before/es-consent-phone": [412, 839], "before/es-not-found-computer": [1280, 800], "before/es-invite-computer": [1280, 800], "before/en-admin-app-members-computer": [1280, 1005], "before/en-account-phone": [412, 839], "before/en-connect-computer": [1280, 810], "before/en-invite-only-phone": [412, 839], "before/en-admin-app-keys-computer": [1280, 800], "before/es-login-plain-phone": [412, 839], "before/es-invite-only-computer": [1280, 800], "before/en-name-computer": [1280, 800], "before/en-admin-person-computer": [1280, 800], "before/en-admin-app-activity-computer": [1280, 800], "before/en-link-dead-computer": [1280, 800], "before/es-link-dead-phone": [412, 839], "before/en-login-computer": [1280, 800], "before/en-connect-phone": [412, 839], "before/en-home-empty-phone": [412, 839], "before/es-invite-dead-phone": [412, 839], "before/es-invite-email-phone": [412, 839], "before/en-refused-computer": [1280, 800], "before/es-link-dead-computer": [1280, 800], "before/es-code-email-phone": [412, 839], "before/es-home-phone": [412, 839], "before/es-connect-computer": [1280, 800], "before/willy-home-computer": [1280, 800], "after/es-home-empty-phone": [412, 839], "after/en-admin-app-members-phone": [412, 1455], "after/en-invite-phone": [412, 839], "after/en-code-computer": [1280, 800], "after/en-admin-people-phone": [412, 906], "after/en-invite-email-phone": [412, 839], "after/es-connect-phone": [412, 839], "after/en-home-empty-computer": [1280, 800], "after/es-name-phone": [412, 839], "after/es-invite-dead-computer": [1280, 800], "after/es-invite-only-phone": [412, 839], "after/es-refused-computer": [1280, 800], "after/en-not-found-phone": [412, 839], "after/en-admin-app-workspaces-computer": [1280, 800], "after/en-name-phone": [412, 839], "after/en-admin-app-access-computer": [1280, 800], "after/en-code-phone": [412, 839], "after/en-invite-computer": [1280, 800], "after/es-login-plain-computer": [1280, 800], "after/es-code-computer": [1280, 800], "after/en-admin-app-computer": [1280, 1076], "after/en-admin-app-access-phone": [412, 839], "after/es-name-computer": [1280, 800], "after/es-invite-email-computer": [1280, 800], "after/en-account-computer": [1280, 800], "after/en-login-plain-phone": [412, 839], "after/en-login-phone": [412, 839], "after/en-not-found-computer": [1280, 800], "after/es-discord-computer": [1280, 800], "after/en-consent-phone": [412, 839], "after/es-login-computer": [1280, 800], "after/es-consent-computer": [1280, 800], "after/en-invite-dead-computer": [1280, 800], "after/en-login-plain-computer": [1280, 800], "after/es-rename-phone": [412, 839], "after/en-discord-phone": [412, 839], "after/en-rename-computer": [1280, 800], "after/es-code-phone": [412, 839], "after/es-refused-phone": [412, 839], "after/en-code-email-computer": [1280, 800], "after/en-home-phone": [412, 907], "after/en-admin-person-phone": [421, 858], "after/en-code-email-phone": [412, 839], "after/es-code-email-computer": [1280, 800], "after/es-rename-computer": [1280, 800], "after/es-not-found-phone": [412, 839], "after/en-admin-people-computer": [1280, 906], "after/en-home-computer": [1280, 800], "after/en-admin-app-workspaces-phone": [412, 839], "after/en-invite-dead-phone": [412, 839], "after/en-admin-app-phone": [412, 1325], "after/en-admin-add-app-computer": [1280, 1501], "after/es-invite-phone": [412, 839], "after/en-admin-app-activity-phone": [412, 839], "after/es-home-computer": [1280, 800], "after/en-consent-computer": [1280, 800], "after/willy-hover-computer": [3360, 2100], "after/en-admin-app-keys-phone": [412, 1072], "after/en-rename-phone": [412, 839], "after/en-link-dead-phone": [412, 839], "after/es-login-phone": [412, 839], "after/en-refused-phone": [412, 839], "after/es-account-phone": [412, 869], "after/en-invite-email-computer": [1280, 800], "after/en-admin-add-app-phone": [412, 1864], "after/es-account-computer": [1280, 800], "after/willy-home-phone": [412, 1236], "after/es-home-empty-computer": [1280, 800], "after/en-invite-only-computer": [1280, 800], "after/es-consent-phone": [412, 839], "after/es-not-found-computer": [1280, 800], "after/es-invite-computer": [1280, 800], "after/en-admin-app-members-computer": [1280, 1160], "after/en-account-phone": [412, 849], "after/en-connect-computer": [1280, 810], "after/en-invite-only-phone": [412, 839], "after/es-discord-phone": [412, 839], "after/en-admin-app-keys-computer": [1280, 800], "after/es-login-plain-phone": [412, 839], "after/es-invite-only-computer": [1280, 800], "after/en-name-computer": [1280, 800], "after/en-admin-person-computer": [1280, 800], "after/en-admin-app-activity-computer": [1280, 800], "after/en-discord-computer": [1280, 800], "after/en-link-dead-computer": [1280, 800], "after/es-link-dead-phone": [412, 839], "after/en-login-computer": [1280, 800], "after/en-connect-phone": [412, 839], "after/en-home-empty-phone": [412, 839], "after/es-invite-dead-phone": [412, 839], "after/es-invite-email-phone": [412, 839], "after/en-refused-computer": [1280, 800], "after/es-link-dead-computer": [1280, 800], "after/es-code-email-phone": [412, 839], "after/es-home-phone": [412, 907], "after/es-connect-computer": [1280, 800], "after/willy-home-computer": [1280, 1031]},list=document.getElementById('list');let d='phone',l='es';
+const pic=(w,k,n)=>{const p=`img/${w}/${k}.webp`,z=Z[w+'/'+k]||[412,839];return `<figure><span class="tag${w=='after'?' now':''}">${w=='after'?'After':'Before'}</span><a href="${p}"><img loading="lazy" src="${p}" alt="${w}: ${n}" width="${z[0]}" height="${z[1]}"></a></figure>`};
+const draw=()=>{list.className='in '+d;list.innerHTML=S.map(([id,n,note,two])=>{const k=`${two?l:'en'}-${id}-${d}`;return `<article><h3>${n}</h3>${note?`<p class="soft">${note}</p>`:''}<div class="pair">${pic('before',k,n)}${pic('after',k,n)}</div></article>`}).join('');
+document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d?b.dataset.d==d:b.dataset.l==l))};
+document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;d=b.dataset.d||d;l=b.dataset.l||l;draw()});
+document.getElementById('words').innerHTML=W.map(([a,b,c])=>`<div class="w"><em>${a}</em><s>${b}</s><b>${c}</b></div>`).join('');
+draw();
+}</script></body></html>

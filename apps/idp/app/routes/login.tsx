@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { data, useSearchParams } from "react-router"
-import { Fingerprint, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 import type { Route } from "./+types/login"
 import { authClient } from "~/lib/auth-client"
@@ -66,8 +66,6 @@ export async function action({ request }: Route.ActionArgs) {
 const CODE_LENGTH = 6
 
 const BIG = "h-11 text-base"
-/** Another way, under the main one. */
-const QUIET = `${BIG} underline decoration-foreground/30 underline-offset-4`
 
 export default function Login({ loaderData }: Route.ComponentProps) {
   const { app, lang, google, invitation } = loaderData
@@ -280,11 +278,13 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             </Button>
           </form>
 
-          <Button variant="outline" onClick={signInWithPasskey} disabled={busy} className={BIG}>
-            {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
+          <Button variant="ghost" onClick={signInWithPasskey} disabled={busy} className={BIG}>
+            {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : null}
             {t.passkey}
           </Button>
-          <p className="text-muted-foreground text-center text-sm">{t.firstTime(google)}</p>
+          {invitation || app?.inviteOnly ? null : (
+            <p className="text-muted-foreground text-center text-sm">{t.firstTime}</p>
+          )}
         </>
       ) : (
         <form
@@ -312,12 +312,12 @@ export default function Login({ loaderData }: Route.ComponentProps) {
           />
           <Button type="submit" disabled={busy || code.length < CODE_LENGTH} className={BIG}>
             {pending === "code" ? <Loader2 className="size-4 animate-spin" /> : null}
-            {t.confirmCode}
+            {t.enter(appName)}
           </Button>
           <p className="text-muted-foreground text-center text-sm" role="status">
             {resent ? t.resent : t.spam}
           </p>
-          <Button type="button" variant="ghost" disabled={busy} onClick={sendCode} className={QUIET}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={sendCode} className={BIG}>
             {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
             {t.resend}
           </Button>
@@ -331,7 +331,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
               setResent(false)
               setError(null)
             }}
-            className={QUIET}
+            className={BIG}
           >
             {t.otherEmail}
           </Button>
