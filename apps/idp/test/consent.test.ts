@@ -77,11 +77,11 @@ describe("consent screen", () => {
     expect(html.replace(/<[^>]*>/g, " ")).not.toContain(clientId)
   })
 
-  it("says it is the registration, and that it is asked once", async () => {
+  it("says it is the registration, and which email to keep using", async () => {
     const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink" })
     const first = await render({ client_id: clientId })
     expect(first.text).toMatch(/Hi, Ana\. To register you in\s+Ink\s*, I need to share this about you\./)
-    expect(first.text).toContain("I only ask the first time.")
+    expect(first.text).toContain("Always enter with this email.")
   })
 
   it("names a nameless client (dynamic registration, e.g. claude.ai) by its host", async () => {
