@@ -5,3 +5,9 @@
  * @types/node's globals into the Worker scope.
  */
 declare const process: { env: NodeJS.ProcessEnv }
+
+/** A WebAssembly file: the Cloudflare plugin hands it over compiled. */
+declare module "*.wasm" {
+  const module: WebAssembly.Module
+  export default module
+}

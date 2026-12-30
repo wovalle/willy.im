@@ -68,11 +68,14 @@ An app is its icon, everywhere it is listed: a mosaic, as on a phone's home scre
 Every page is drawn for a phone and then given room. Fields and buttons are 44px tall and as wide as
 the screen, forms are one column, and a list is rows, not a table (`components/rows.tsx`).
 
-## His emails
+## The emails are the app's
 
-White, with his face, one heading and one button (`lib/emails.ts`). Tables and inline styles, because
-mail apps drop the rest; the only picture is `public/email/guachi.png`, his face from
-`docs/guachi/face.svg` at three times its size.
+He doesn't sign them, and they don't mention him. The app writes: its name is the sender, its icon and
+name are the head, and its color is the button. "Bender quiere saber quién eres", never "Guachi, en la
+puerta de Bender". The one exception is a code for no app, only to see your apps: that one is his.
+
+White, one heading and one button (`lib/emails.ts`). Tables and inline styles, because mail apps drop
+the rest, and the icon as a PNG (`lib/app-icon.ts`), because they drop SVG too.
 
 ## How he moves
 
