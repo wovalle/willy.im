@@ -104,7 +104,7 @@ test("an invitation", async ({ page, baseURL, lang, t, shot }) => {
 test("someone who isn't on the list", async ({ page, lang, t, shot }) => {
   const email = `stranger-${lang}@example.com`
   await page.goto(`${FINCA}/auth/login`)
-  await onPage(page, t.hold("Finca"))
+  await onPage(page, t.holdListed("Finca"))
   await shot(page, "invite-only")
   await askForCode(page, t, email)
   await page.getByLabel(t.code).fill((await codeMail(email)).code)

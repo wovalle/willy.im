@@ -10,11 +10,12 @@ export const first = (name: string | null) => name?.trim().split(/\s+/)[0] || nu
 // The guard's lines, in the first person, are the headings.
 const en = {
   title: "Enter",
-  // The same for every app: one that takes only invited people doesn't say so.
   hold: (app: string | null) =>
     app
       ? `Hold on, I'm ${BRAND}. Before you go into ${app}, I need to know who you are.`
       : `Hi, I'm ${BRAND}. Tell me who you are, and I'll show you your apps.`,
+  /** An app that takes only the people it invited. It doesn't say so. */
+  holdListed: (app: string) => `Hi, I'm ${BRAND}. To get into ${app}, I need to confirm who you are.`,
   holdInvited: (app: string, by: string | null) =>
     `${by ? `${by} sent you` : "You got"} an invitation to ${app}. Before I let you in, I need to confirm it's you.`,
   // Never why: whether an email has an account, or an app takes only invited people, is nobody's business.
@@ -169,6 +170,7 @@ const es: LoginCopy = {
     app
       ? `Un momento, soy el ${BRAND}. Antes de entrar a ${app}, necesito saber quién eres.`
       : `Hola, soy el ${BRAND}. Dime quién eres y te enseño tus apps.`,
+  holdListed: (app) => `Hola, soy el ${BRAND}. Para poder acceder a ${app}, necesito confirmar quién eres.`,
   holdInvited: (app, by) =>
     `${by ? `${by} te envió` : "Te enviaron"} una invitación a ${app}. Antes de dejarte pasar, necesito confirmar que eres tú.`,
   notFoundUser: (app) => `No encuentro tu usuario${app ? ` en ${app}` : ""}.`,
