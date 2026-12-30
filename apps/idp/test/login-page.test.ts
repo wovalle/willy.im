@@ -47,7 +47,7 @@ describe("sign-in page", () => {
     expect(html).toContain('lang="es"')
     expect(html).toContain("Antes de entrar a Ink, necesito saber quién eres.")
     expect(html).toContain("Continuar con Google")
-    expect(html).toContain("¿Primera vez? Son los mismos pasos.")
+    expect(html).toContain("¿Primera vez? Entra con Google o con tu correo.")
   })
 
   it("asks for the invited email on an invite-only app", async () => {
@@ -55,7 +55,7 @@ describe("sign-in page", () => {
     const { clientId } = await createApplication(h.ctx, { app: "closed", name: "Closed" })
     const html = await render(`/login?client_id=${clientId}&sig=x&exp=9999999999`)
     expect(html).toContain("Closed is invite-only. Which email were you invited with?")
-    expect(html).not.toContain("First time?")
+    expect(html).toContain("First time? Use your email.")
   })
 
   it("shows the app's own logo and color on its door", async () => {

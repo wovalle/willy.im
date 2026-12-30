@@ -284,9 +284,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
             {t.passkey}
           </Button>
-          {invitation || app?.inviteOnly ? null : (
-            <p className="text-muted-foreground text-center text-sm">{t.firstTime}</p>
-          )}
+          <p className="text-muted-foreground text-center text-sm">{t.firstTime(google)}</p>
         </>
       ) : (
         <form

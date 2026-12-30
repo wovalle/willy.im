@@ -81,7 +81,7 @@ describe("consent screen", () => {
     const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink" })
     const first = await render({ client_id: clientId })
     expect(first.text).toContain("All set, Ana. Ink will know this about you. Shall I open?")
-    expect(first.text).toContain("Next time, come with this same email.")
+    expect(first.text).toContain("Next time, use this same email,")
 
     await createUser(h.ctx, ANA)
     const other = await createApplication(h.ctx, { app: "kasso" })

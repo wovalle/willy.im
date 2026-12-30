@@ -119,7 +119,7 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
           onClick={() => setFormOpen(!showForm)}
         >
           {showForm ? null : <Plus className="size-4" />}
-          {showForm ? "Close" : "Add an app"}
+          {showForm ? "Cancel new app" : "Add an app"}
         </Button>
       </Hallway>
 
