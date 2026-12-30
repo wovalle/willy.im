@@ -25,7 +25,8 @@ describe("sign-in page", () => {
     } as never)
     const Page = () => createElement(login.default, { loaderData } as unknown as Parameters<typeof login.default>[0])
     const Stub = createRoutesStub([{ path: "/login", Component: Page }])
-    return renderToStaticMarkup(createElement(Stub, { initialEntries: [path] }))
+    // The app's name is in bold, in the middle of what he says.
+    return renderToStaticMarkup(createElement(Stub, { initialEntries: [path] })).replace(/<\/?strong[^>]*>/g, "")
   }
 
   it("offers Google only when both keys are set", async () => {
@@ -47,15 +48,30 @@ describe("sign-in page", () => {
     expect(html).toContain('lang="es"')
     expect(html).toContain("Antes de entrar a Ink, necesito saber quién eres.")
     expect(html).toContain("Continuar con Google")
-    expect(html).toContain("¿Primera vez? También es por aquí.")
+    expect(html).toContain("¿Primera vez? Entra con Google o con tu correo.")
   })
 
-  it("asks for the invited email on an invite-only app", async () => {
+  it("never says that an app is by invitation", async () => {
     h = createTestHarness()
     const { clientId } = await createApplication(h.ctx, { app: "closed", name: "Closed" })
     const html = await render(`/login?client_id=${clientId}&sig=x&exp=9999999999`)
-    expect(html).toContain("Closed is invite-only. Which email were you invited with?")
-    expect(html).not.toContain("First time?")
+    expect(html).toContain("To get into Closed, I need to confirm who you are.")
+    expect(html).not.toContain("invit")
+    expect(html).toContain("First time? Use your email.")
+  })
+
+  it("sends someone it can't find to the app's help, when it has one", async () => {
+    h = createTestHarness()
+    const { clientId } = await createApplication(h.ctx, { app: "closed", name: "Closed" })
+    const path = `/login?client_id=${clientId}&sig=x&exp=9999999999&error=signup_not_allowed`
+    expect(await render(path)).toContain("Ask whoever told you about Closed.")
+    const help = (value: string) =>
+      h.ctx.db.update(schema.oauthClient).set({ metadata: { app: "closed", help: value } })
+    await help("help@closed.test")
+    expect(await render(path)).toContain('href="mailto:help@closed.test"')
+    // What the schema would refuse is never a link.
+    await help("javascript:alert(1)")
+    expect(await render(path)).not.toContain("javascript:")
   })
 
   it("shows the app's own logo and color on its door", async () => {
@@ -73,10 +89,10 @@ describe("sign-in page", () => {
     const sites = [{ host: "ink.test", name: "Ink", logo: null, color: null }]
     const { clientId } = await createApplication(h.ctx, { app: "bender", name: "Bender", redirectUris, sites })
     const at = (uri: string) => render(`/login?${new URLSearchParams({ client_id: clientId, redirect_uri: uri, sig: "x" })}`)
-    expect(await at(redirectUris[0]!)).toContain("Bender is invite-only")
-    expect(await at(redirectUris[1]!)).toContain("Ink is invite-only")
+    expect(await at(redirectUris[0]!)).toContain("To get into Bender,")
+    expect(await at(redirectUris[1]!)).toContain("To get into Ink,")
     // One nobody registered names nothing.
-    expect(await at("https://ink.test/other")).toContain("Bender is invite-only")
+    expect(await at("https://ink.test/other")).toContain("To get into Bender,")
   })
 
   it("keeps the app without its request, and tells invited people who invited them", async () => {
@@ -97,10 +113,10 @@ describe("sign-in page", () => {
 
     const next = `/continue?client_id=${clientId}`
     const at = (token: string) => render(`/login?${new URLSearchParams({ next, invite: token })}`)
-    expect(await at("good")).toContain("Marta Díaz invited you to Finca, so you&#x27;re on the list.")
+    expect(await at("good")).toContain("Marta Díaz sent you an invitation to Finca.")
     for (const token of ["old", "elsewhere", "made-up"]) {
       const html = await at(token)
-      expect(html).toContain("Finca is invite-only.")
+      expect(html).toContain("To get into Finca,")
       expect(html).not.toContain("Marta")
     }
   })
@@ -125,7 +141,7 @@ describe("sign-in page", () => {
     const { clientId } = await createApplication(h.ctx, { app: "closed", name: "Closed" })
     const query = `client_id=${clientId}&sig=x&exp=9999999999`
     expect(await render(`/login?${query}&error=signup_not_allowed`)).toContain(
-      "That email isn&#x27;t on Closed&#x27;s list.",
+      "I can&#x27;t find your user in Closed.",
     )
     const html = await render("/login?error=Call%20555-0100%20now&error_description=Call%20555-0100%20now")
     // What a person reads. The language form's `action` is the page's own URL, query and all.

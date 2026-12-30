@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
 import { data, useSearchParams } from "react-router"
-import { Loader2 } from "lucide-react"
+import { Fingerprint, Loader2 } from "lucide-react"
 
 import type { Route } from "./+types/login"
 import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
 import { consentClient } from "~/lib/consent.server"
 import { googleConfigured } from "~/lib/google.server"
+import { helpHref } from "~/lib/help"
 import { langCookie, langOf } from "~/lib/lang"
 import { clientLog } from "~/lib/log"
 import { loginCopy, REFUSED, signInErrorText, type SignInError } from "~/lib/login-copy"
@@ -48,7 +49,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
     wayBack: asking ? back : null,
-    app: app && { name: app.name, logo: app.logo, color: app.color, inviteOnly: policy?.open === false },
+    app: app && { name: app.name, logo: app.logo, color: app.color, help: app.help, listed: policy?.open === false },
     invitation:
       invitation && invitation.applicationId === policy?.app && invitation.expiresAt.getTime() > Date.now()
         ? { by: invitation.invitedBy }
@@ -66,6 +67,8 @@ export async function action({ request }: Route.ActionArgs) {
 const CODE_LENGTH = 6
 
 const BIG = "h-11 text-base"
+/** Another way, under the main one. */
+const QUIET = `${BIG} underline decoration-foreground/30 underline-offset-4`
 
 export default function Login({ loaderData }: Route.ComponentProps) {
   const { app, lang, google, invitation } = loaderData
@@ -87,10 +90,10 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const errorText = error && !refused && signInErrorText(t, appName, error, error.sending ? t.sendFailed : t.failed)
 
   function says() {
-    if (refused) return t.notOnList(appName)
+    if (refused) return t.notFoundUser(appName)
     if (step === "code") return t.codeSent(email)
     if (app && invitation) return t.holdInvited(app.name, invitation.by)
-    if (app?.inviteOnly) return t.holdInviteOnly(app.name)
+    if (app?.listed) return t.holdListed(app.name)
     return t.hold(appName)
   }
 
@@ -215,7 +218,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <Doorway lang={lang} app={app} pose={step === "code" ? "list" : "stop"} says={says()} refuses={refused}>
+    <Doorway lang={lang} app={app} pose={step === "code" ? "list" : "stop"} says={says()} bold={step === "code" ? email : appName} refuses={refused}>
       {expired ? (
         <p className="text-muted-foreground text-sm" role="status">
           {t.expired(appName)}
@@ -226,6 +229,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
           {errorText}
         </p>
       ) : null}
+
+      {refused ? <p className="text-muted-foreground text-sm">{t.notFoundUserHint}</p> : null}
 
       {step === "email" ? (
         <>
@@ -272,18 +277,27 @@ export default function Login({ loaderData }: Route.ComponentProps) {
                 className="h-11"
               />
             </div>
-            <Button type="submit" variant={google ? "outline" : "default"} disabled={busy || !email} className={BIG}>
+            <Button type="submit" variant={google && !email ? "outline" : "default"} disabled={busy || !email} className={BIG}>
               {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
               {t.sendCode}
             </Button>
           </form>
 
-          <Button variant="ghost" onClick={signInWithPasskey} disabled={busy} className={BIG}>
-            {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : null}
+          <Button variant="outline" onClick={signInWithPasskey} disabled={busy} className={BIG}>
+            {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
             {t.passkey}
           </Button>
-          {invitation || app?.inviteOnly ? null : (
-            <p className="text-muted-foreground text-center text-sm">{t.firstTime}</p>
+          {!refused ? (
+            <p className="text-muted-foreground text-center text-sm">{t.firstTime(google)}</p>
+          ) : app?.help ? (
+            <Button
+              variant="ghost"
+              className={QUIET}
+              nativeButton={false}
+              render={<a href={helpHref(app.help)}>{t.help(app.name)}</a>}
+            />
+          ) : (
+            <p className="text-muted-foreground text-center text-sm">{t.helpAsk(appName)}</p>
           )}
         </>
       ) : (
@@ -308,16 +322,20 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             required
             disabled={busy}
             autoFocus
+            aria-describedby="code-hint"
             className="h-14 text-center font-mono text-2xl indent-[0.4em] tracking-[0.4em] md:text-2xl"
           />
+          <p id="code-hint" className="text-muted-foreground text-sm">
+            {t.codeHint}
+          </p>
           <Button type="submit" disabled={busy || code.length < CODE_LENGTH} className={BIG}>
             {pending === "code" ? <Loader2 className="size-4 animate-spin" /> : null}
-            {t.enter(appName)}
+            {t.confirmCode}
           </Button>
           <p className="text-muted-foreground text-center text-sm" role="status">
             {resent ? t.resent : t.spam}
           </p>
-          <Button type="button" variant="ghost" disabled={busy} onClick={sendCode} className={BIG}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={sendCode} className={QUIET}>
             {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
             {t.resend}
           </Button>
@@ -331,7 +349,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
               setResent(false)
               setError(null)
             }}
-            className={BIG}
+            className={QUIET}
           >
             {t.otherEmail}
           </Button>

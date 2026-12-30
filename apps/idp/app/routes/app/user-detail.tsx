@@ -3,7 +3,10 @@ import { Link2, Loader2, LogOut, Plus, Trash2 } from "lucide-react"
 
 import type { Route } from "./+types/user-detail"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
+import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
+import { CopyButton } from "~/components/copy-button"
+import { Row, Rows } from "~/components/rows"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,20 +23,18 @@ import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table"
 import { appContext } from "~/context"
 
 // The systems we know how to talk to. Free text would work — the service just
 // lowercases whatever it's given — but a fixed set keeps the console honest
 // about which providers actually resolve elsewhere in the IdP.
 const PROVIDERS = ["slack", "whatsapp", "telegram"] as const
+const PROVIDER_NAMES: Record<string, string> = {
+  slack: "Slack",
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
+  discord: "Discord",
+}
 
 export async function loader({ request, context: router, params }: Route.LoaderArgs) {
   const context = router.get(appContext)
@@ -43,7 +44,7 @@ export async function loader({ request, context: router, params }: Route.LoaderA
   const { user } = await ctx.services.users.find({ id: params.userId })
   if (!user) throw new Response("User not found", { status: 404 })
   const { identities } = await ctx.services.identities.list({ userId: params.userId })
-  return { user, identities }
+  return { user, identities, discordLink: `${new URL(request.url).origin}/link/discord` }
 }
 
 export async function action({ request, context: router, params }: Route.ActionArgs) {
@@ -57,8 +58,8 @@ export async function action({ request, context: router, params }: Route.ActionA
     const provider = String(form.get("provider") ?? "").trim()
     const externalId = String(form.get("externalId") ?? "").trim()
     const label = String(form.get("label") ?? "").trim()
-    if (!provider) return { error: "Choose a provider.", field: "link" }
-    if (!externalId) return { error: "Enter the external id.", field: "link" }
+    if (!provider) return { error: "Choose where the account is.", field: "link" }
+    if (!externalId) return { error: "Enter their ID there.", field: "link" }
     // The pair is unique: it belongs to nobody (link it), to this user already,
     // or to someone else (refused — silently re-pointing an identity hands one
     // person another's grants).
@@ -84,7 +85,7 @@ export async function action({ request, context: router, params }: Route.ActionA
 }
 
 export default function UserDetail({ loaderData }: Route.ComponentProps) {
-  const { user, identities } = loaderData
+  const { user, identities, discordLink } = loaderData
   const actionData = useActionData<typeof action>()
   const nav = useNavigation()
   const busy = nav.state !== "idle"
@@ -95,63 +96,65 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Breadcrumb-as-title: the back link is the trail, the leaf is the h1. */}
-      <div className="flex items-center gap-2">
-        <Avatar userId={user.id} src={user.image} size={32} />
-        <nav aria-label="Breadcrumb" className="flex items-baseline gap-1.5">
-          <Link
-            to="/users"
-            className="text-muted-foreground hover:text-foreground text-xl font-semibold tracking-tight no-underline transition-colors"
-          >
-            Users
-          </Link>
-          <span aria-hidden="true" className="text-muted-foreground text-xl font-semibold">
-            /
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight">{user.name || user.email}</h1>
-        </nav>
-        <Form method="post" className="ml-auto">
-          <input type="hidden" name="intent" value="sign_out_everywhere" />
-          <Button type="submit" variant="outline" size="sm" disabled={busy}>
-            <LogOut className="size-3.5" />
-            Sign out everywhere
-          </Button>
-        </Form>
+      <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <Avatar userId={user.id} src={user.image} size={32} />
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-baseline gap-1.5">
+            <Link
+              to="/users"
+              className="text-muted-foreground hover:text-foreground text-xl font-semibold tracking-tight no-underline transition-colors"
+            >
+              People
+            </Link>
+            <span aria-hidden="true" className="text-muted-foreground text-xl font-semibold">
+              /
+            </span>
+            <h1 className="min-w-0 text-xl font-semibold tracking-tight break-words">{user.name || user.email}</h1>
+          </nav>
+        </div>
+        {user.name ? <p className="text-muted-foreground text-sm break-words">{user.email}</p> : null}
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Link2 className="text-muted-foreground size-4" />
-            Linked identities
+            Their other accounts
           </CardTitle>
           <CardDescription>
-            This user's ids on other systems (Slack, WhatsApp, Telegram), pinned so every surface
-            resolves them to the same IdP user. A pair can belong to only one user.
+            So an app knows it's them when they write to it. They connect Discord themselves, with this link.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <LinkIdentityForm busy={busy} error={field === "link" ? (error ?? null) : null} />
-
+          <div>
+            <CopyButton value={discordLink} label="Copy the Discord link" show />
+          </div>
           {identities.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No linked identities yet.</p>
+            <p className="text-muted-foreground text-sm">No other accounts yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>External id</TableHead>
-                  <TableHead>Label</TableHead>
-                  <TableHead>Linked</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {identities.map((i) => (
-                  <IdentityRow key={i.id} identity={i} busy={busy} />
-                ))}
-              </TableBody>
-            </Table>
+            <Rows>
+              {identities.map((i) => (
+                <IdentityRow key={i.id} identity={i} busy={busy} />
+              ))}
+            </Rows>
           )}
+          <LinkIdentityForm key={identities.length} busy={busy} error={field === "link" ? (error ?? null) : null} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Sign them out</CardTitle>
+          <CardDescription>Of every app, on all their devices.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form method="post" className="flex flex-col">
+            <input type="hidden" name="intent" value="sign_out_everywhere" />
+            <Button type="submit" variant="outline" disabled={busy} className="h-11 sm:h-9 sm:self-start">
+              <LogOut className="size-4" />
+              Sign them out everywhere
+            </Button>
+          </Form>
         </CardContent>
       </Card>
     </div>
@@ -160,49 +163,55 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
 
 /** Pin an external id to this user: provider + external id + optional label. */
 function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null }) {
-  const selectClass =
-    "border-input bg-transparent focus-visible:ring-ring/50 h-9 rounded-md border px-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:outline-none"
   return (
-    <Form method="post" className="flex flex-col gap-3 rounded-lg border p-4">
+    <Form method="post" aria-labelledby="add-account" className="flex flex-col gap-3 border-t pt-4">
       <input type="hidden" name="intent" value="link" />
-      <fieldset className="m-0 flex min-w-0 flex-wrap items-end gap-2 border-0 p-0">
-        <legend className="sr-only">Link identity</legend>
+      <h3 id="add-account" className="font-medium">
+        Add another account
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="provider">Provider</Label>
-          <select id="provider" name="provider" disabled={busy} className={selectClass}>
+          <Label htmlFor="provider">Where</Label>
+          <select
+            id="provider"
+            name="provider"
+            disabled={busy}
+            className="border-input focus-visible:ring-ring/50 h-11 w-full rounded-lg border bg-transparent px-2.5 text-base focus-visible:ring-[3px] focus-visible:outline-none sm:h-9 sm:text-sm"
+          >
             {PROVIDERS.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {PROVIDER_NAMES[p]}
               </option>
             ))}
           </select>
         </div>
-        <div className="flex flex-1 flex-col gap-1.5">
-          <Label htmlFor="externalId">External id</Label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="externalId">Their ID there</Label>
           <Input
             id="externalId"
             name="externalId"
             placeholder="U01ABC23DEF"
+            autoCapitalize="none"
             required
             aria-invalid={!!error}
             disabled={busy}
-            className="font-mono"
+            className="h-11 font-mono sm:h-9"
           />
         </div>
-        <div className="flex flex-1 flex-col gap-1.5">
-          <Label htmlFor="label">Label (optional)</Label>
-          <Input id="label" name="label" placeholder="work Slack" disabled={busy} />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="label">Note (optional)</Label>
+          <Input id="label" name="label" placeholder="work Slack" disabled={busy} className="h-11 sm:h-9" />
         </div>
-        <Button type="submit" disabled={busy}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-          Link
-        </Button>
-      </fieldset>
+      </div>
       {error ? (
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       ) : null}
+      <Button type="submit" disabled={busy} className="h-11 text-base sm:h-9 sm:self-start sm:text-sm">
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        Add account
+      </Button>
     </Form>
   )
 }
@@ -218,36 +227,32 @@ type IdentityRowData = {
 /** A single linked identity with an inline unlink confirmation. */
 function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: boolean }) {
   const submit = useSubmit()
+  const provider = PROVIDER_NAMES[identity.provider] ?? identity.provider
   return (
-    <TableRow>
-      <TableCell>
-        <Badge variant="secondary">{identity.provider}</Badge>
-      </TableCell>
-      <TableCell>
-        <code className="font-mono text-xs">{identity.externalId}</code>
-      </TableCell>
-      <TableCell className="text-muted-foreground">{identity.label || "—"}</TableCell>
-      <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
-        {new Date(identity.createdAt as string).toLocaleDateString()}
-      </TableCell>
-      <TableCell className="text-right whitespace-nowrap">
+    <Row
+      title={
+        <>
+          {provider}
+          {identity.label ? <Badge variant="secondary">{identity.label}</Badge> : null}
+        </>
+      }
+      actions={
         <AlertDialog>
           <AlertDialogTrigger
             render={
-              <Button variant="ghost" size="sm" className="text-destructive" disabled={busy}>
+              <Button variant="ghost" className="text-destructive h-11 sm:h-8" disabled={busy}>
                 <Trash2 className="size-3.5" />
-                Unlink
+                Remove
               </Button>
             }
           />
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Unlink {identity.provider}:{identity.externalId}?
+                Remove {provider} {identity.externalId}?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Any surface that resolves this {identity.provider} id will stop finding this user.
-                You can re-link it later.
+                Apps they write to from {provider} will stop knowing it's them.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -256,12 +261,15 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
                 variant="destructive"
                 onClick={() => submit({ intent: "unlink", id: identity.id }, { method: "post" })}
               >
-                Unlink
+                Remove
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </TableCell>
-    </TableRow>
+      }
+    >
+      <code className="font-mono text-xs break-all">{identity.externalId}</code>
+      <span>Since {day(identity.createdAt)}</span>
+    </Row>
   )
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import * as appDetail from "../app/routes/app/app-detail"
+import * as applications from "../app/routes/app/applications"
 import * as users from "../app/routes/app/users"
 import type { AuthService } from "../app/lib/auth.server"
 import {
@@ -76,6 +77,24 @@ describe("console", () => {
     expect(member.headers.get("location")).toBe("/apps")
   })
 
+  it("gives an admin every app, with its settings, and one more for each other name", async () => {
+    await createApplication(h.ctx, {
+      app: "tools",
+      name: "Tools",
+      allowSignup: true,
+      redirectUris: ["https://tools.test/callback", "https://notes.test/callback"],
+      sites: [{ host: "notes.test", name: "Notes", logo: null, color: null }],
+    })
+    await signIn("super@willy.im")
+    const { apps } = (await run(applications.loader, { request: new Request("https://idp.willy.im/") })) as Awaited<
+      ReturnType<typeof applications.loader>
+    >
+    const named = (name: string) => apps.find(({ app }) => app.name === name)
+    expect(named("Tools")).toMatchObject({ clientId: expect.any(String), note: null })
+    expect(named("Notes")).toMatchObject({ clientId: null, note: "Part of Tools" })
+    expect(apps.find(({ clientId }) => clientId === acme.clientId)).toMatchObject({ note: null })
+  })
+
   it("comes back after signing in to the page they asked for, however they asked", async () => {
     const at = async (path: string) =>
       ((await run(users.loader, { request: new Request(`https://idp.willy.im${path}`) })) as Response).headers.get("location")
@@ -119,6 +138,8 @@ describe("console", () => {
     expect(await post({ intent: "add-permission", permission: "invoices:write" })).toEqual({
       ok: "permission-added",
     })
+    expect(await post({ intent: "update-help", help: "help@acme.test" })).toEqual({ ok: "help" })
+    expect(await post({ intent: "update-help", help: "call me" })).toMatchObject({ field: "help" })
     expect(await post({ intent: "nope" })).toEqual({ error: "Unknown action" })
   })
 

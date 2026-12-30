@@ -136,7 +136,7 @@ export const members = declareService((ctx) => {
           })
           .onConflictDoUpdate({
             target: [schema.applicationInvitation.applicationId, schema.applicationInvitation.email],
-            set: { role: input.role, permissions, productPermissions, token, expiresAt },
+            set: { role: input.role, permissions, productPermissions, token, expiresAt, renewalRequestedAt: null },
           })
         await sendInviteEmail(ctx, { origin: ctx.origin, email, token, app: ctx.app })
         await ctx.audit.record({
@@ -285,7 +285,7 @@ export const invitations = declareService((ctx) => {
         if (!inv) fail(404, "Invitation not found.")
         await ctx.db
           .update(schema.applicationInvitation)
-          .set({ expiresAt: new Date(Date.now() + INVITE_TTL_MS) })
+          .set({ expiresAt: new Date(Date.now() + INVITE_TTL_MS), renewalRequestedAt: null })
           .where(eq(schema.applicationInvitation.id, inv.id))
         await sendInviteEmail(ctx, {
           origin: ctx.origin,

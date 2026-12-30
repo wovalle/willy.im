@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { PLAIN_DOOR } from "~/lib/app-icon"
 import type { Look } from "~/lib/consent.server"
 import type { Lang } from "~/lib/lang"
 import { cn } from "~/lib/utils"
@@ -21,33 +22,84 @@ export function Doorway(props: {
   app: Look | null
   pose: Pose
   says: string
+  /** What stands out in it. The app's name, unless something else matters more. */
+  bold?: string | null
+  /** No door, only his face: a page that isn't on the way into anything. */
+  aside?: boolean
   /** He isn't letting them in. */
   refuses?: boolean
   children?: ReactNode
 }) {
-  const { lang, app, pose, says, refuses, children } = props
+  const { lang, app, pose, says, bold = app?.name, aside, refuses, children } = props
   return (
     <main id="main" lang={lang} className="flex min-h-svh flex-col items-center sm:justify-center sm:p-6">
       <div className="sm:bg-card flex w-full max-w-md flex-col overflow-hidden sm:max-w-sm sm:rounded-2xl sm:ring-1 sm:ring-foreground/10">
-        <Scene app={app} pose={pose} />
+        {aside ? null : <Scene app={app} pose={pose} />}
         <div className="flex flex-col gap-4 p-5">
-          <div
-            // A new line pops in.
-            key={says}
-            role={refuses ? "alert" : undefined}
-            className={cn(
-              "says relative rounded-2xl px-4 py-3.5 text-neutral-950",
-              "before:absolute before:-top-2 before:left-[4.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
-              refuses ? "bg-red-200" : "bg-neutral-50",
-            )}
-          >
-            <h1 className="relative text-lg leading-snug font-medium break-words">{says}</h1>
-          </div>
+          {aside ? (
+            <Greeting bold={bold}>{says}</Greeting>
+          ) : (
+            <Says refuses={refuses} bold={bold}>
+              {says}
+            </Says>
+          )}
           {children}
         </div>
       </div>
       <LanguageSwitch lang={lang} />
     </main>
+  )
+}
+
+const LETTER = /[\p{L}\p{N}]/u
+
+/** `text` with the first `name` that stands on its own in bold. */
+function withBold(text: string, name: string): ReactNode {
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    const end = at + name.length
+    if (LETTER.test(text.charAt(at - 1)) || LETTER.test(text.charAt(end))) continue
+    return (
+      <>
+        {text.slice(0, at)}
+        {/* An email moves to the next line whole, unless it wouldn't fit there either. */}
+        <strong className={cn("font-bold", name.length <= 26 && "whitespace-nowrap")}>{name}</strong>
+        {text.slice(end)}
+      </>
+    )
+  }
+  return text
+}
+
+/** What the guard says: the page's heading, with the app's name in bold. A new line pops in. */
+export function Says(props: { refuses?: boolean; bold?: string | null; className?: string; children: string }) {
+  const { refuses, bold, className, children } = props
+  return (
+    <div
+      key={children}
+      role={refuses ? "alert" : undefined}
+      className={cn(
+        "says relative rounded-2xl px-4 py-3.5 text-neutral-950",
+        "before:absolute before:-top-2 before:left-[6.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
+        refuses ? "bg-red-200" : "bg-neutral-50",
+        className,
+      )}
+    >
+      <h1 className="relative text-lg leading-snug font-normal break-words">
+        {bold ? withBold(children, bold) : children}
+      </h1>
+    </div>
+  )
+}
+
+/** The guard, small, next to what he says: the top of a page that isn't an app's door. */
+export function Greeting({ bold, children }: { bold?: string | null; children: string }) {
+  return (
+    <div className="flex items-center gap-4">
+      <GuardFace className="size-14 shrink-0 rounded-full sm:size-16" />
+      <Says bold={bold} className="min-w-0 before:top-1/2 before:-left-1.5 before:size-4 before:-translate-y-1/2">
+        {children}
+      </Says>
+    </div>
   )
 }
 
@@ -60,16 +112,16 @@ const LIGHT = "#ffe9b0"
 const STAR = "M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"
 
 /** The guard's movement is in app.css (`guard-*`), and off for people who ask for less of it. */
-function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
-  const color = app?.color ?? "#3a3f4d"
+export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; className?: string }) {
+  const color = app?.color ?? PLAIN_DOOR
   const open = pose === "open"
   return (
-    <svg viewBox="0 0 360 214" aria-hidden="true" data-pose={pose} className="block w-full">
+    <svg viewBox="-60 0 480 214" aria-hidden="true" data-pose={pose} className={cn("block w-full", className)}>
       {/* The wall is a pale version of the door's color, so the door stands out. */}
-      <rect width="360" height="214" fill={color} />
-      <rect width="360" height="214" fill="#fff" opacity=".6" />
-      <path d="M0 0h200L90 214H0z" fill="#fff" opacity=".1" />
-      <rect y="190" width="360" height="24" fill={color} opacity=".5" />
+      <rect x="-60" width="480" height="214" fill={color} />
+      <rect x="-60" width="480" height="214" fill="#fff" opacity=".6" />
+      {app ? <path d="M-60 0h260L90 214H-60z" fill="#fff" opacity=".1" /> : null}
+      <rect x="-60" y="190" width="480" height="24" fill={color} opacity=".5" />
 
       <rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9" />
       <rect x="212" y="22" width="106" height="168" fill={LIGHT} />
@@ -95,6 +147,21 @@ function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
             <Arm pose={pose} />
           </g>
         </g>
+      </g>
+    </svg>
+  )
+}
+
+/** Only his face and collar, for where there is no door. */
+export function GuardFace({ className }: { className?: string }) {
+  return (
+    <svg viewBox="46 40 108 108" aria-hidden="true" className={cn("block", className)}>
+      <rect x="46" y="40" width="108" height="108" fill="#abb1c7" />
+      <path d="M42 214c0-46 22-62 58-62s58 16 58 62v12H42z" fill={UNIFORM} transform="translate(0 -20)" />
+      <rect x="87" y="110" width="26" height="30" rx="11" fill="#8f5732" />
+      <path d="M80 136l20 18 20-18-8-6-12 9-12-9z" fill="#e9edf7" />
+      <g className="guard-head">
+        <Head />
       </g>
     </svg>
   )

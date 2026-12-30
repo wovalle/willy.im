@@ -1,14 +1,16 @@
 import { useState } from "react"
-import { Link, redirect, useRevalidator } from "react-router"
-import { Loader2 } from "lucide-react"
+import { Link, redirect } from "react-router"
 
 import type { Route } from "./+types/my-apps"
 import { authClient } from "~/lib/auth-client"
 import { pageTitle } from "~/lib/brand"
 import { langOf } from "~/lib/lang"
-import { loginCopy, signInErrorText, type SignInError } from "~/lib/login-copy"
+import { loginCopy } from "~/lib/login-copy"
 import { appsOf } from "~/lib/my-apps.server"
-import { Doorway } from "~/components/doorway"
+import { LanguageSwitch } from "~/components/language-switch"
+import { Greeting } from "~/components/doorway"
+import { Mosaic, MosaicApp } from "~/components/mosaic"
+import { PasskeyTip, tipDismissed } from "~/components/passkey-tip"
 import { Button } from "~/components/ui/button"
 import { appContext } from "~/context"
 
@@ -17,7 +19,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 // Where someone ends up who signed in on the way to no app, and isn't an admin
-// (console.server.ts): the doors that open for them.
+// (console.server.ts): the apps they can enter.
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
   const { api } = context.services.auth
@@ -32,90 +34,49 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     apps,
     name: session.user.name || null,
     email: session.user.email,
-    hasPasskey: passkeys.length > 0,
+    suggestPasskey: apps.length > 0 && passkeys.length === 0 && !tipDismissed(request),
   }
 }
 
-const LINK = "text-muted-foreground h-11"
+const LINK = "text-muted-foreground h-11 underline decoration-foreground/30"
 
 export default function MyApps({ loaderData }: Route.ComponentProps) {
-  const { lang, apps, name, email, hasPasskey } = loaderData
+  const { lang, apps, name, email, suggestPasskey } = loaderData
   const t = loginCopy[lang]
-  const revalidator = useRevalidator()
-  const [pending, setPending] = useState<null | "passkey" | "signout">(null)
-  const [added, setAdded] = useState(false)
-  const [error, setError] = useState<SignInError | null>(null)
-  const errorText = error && signInErrorText(t, null, error, t.passkeyFailed)
-
-  async function addPasskey() {
-    setError(null)
-    setPending("passkey")
-    const res = await authClient.passkey.addPasskey({ name: email })
-    setPending(null)
-    if (res?.error) return setError(res.error)
-    setAdded(true)
-    await revalidator.revalidate()
-  }
+  const [leaving, setLeaving] = useState(false)
 
   async function signOut() {
-    setPending("signout")
+    setLeaving(true)
     await authClient.signOut()
     window.location.assign("/login")
   }
 
   return (
-    <Doorway
-      lang={lang}
-      app={null}
-      pose={apps.length ? "open" : "stop"}
-      says={apps.length ? t.appsHeading(name) : t.appsNone(name)}
-    >
+    <main id="main" lang={lang} className="mx-auto flex min-h-svh max-w-2xl flex-col gap-8 p-4 pt-6 sm:p-8">
+      <Greeting>{apps.length ? t.appsHeading(name) : t.appsNone(name)}</Greeting>
+
       {apps.length ? (
-        <ul className="grid grid-cols-3 gap-x-2 gap-y-4">
+        <Mosaic>
           {apps.map((app) => (
-            <li key={app.href}>
-              <a href={app.href} className="flex flex-col items-center gap-2 rounded-lg py-1 text-sm font-medium">
-                <span
-                  aria-hidden="true"
-                  className="bg-secondary flex size-16 items-center justify-center rounded-2xl text-2xl font-semibold text-white"
-                  style={{ backgroundColor: app.color ?? undefined }}
-                >
-                  {app.logo ? (
-                    <img src={app.logo} alt="" referrerPolicy="no-referrer" className="size-10 object-contain" />
-                  ) : (
-                    app.name[0].toUpperCase()
-                  )}
-                </span>
-                <span className="max-w-full truncate">{app.name}</span>
-              </a>
-            </li>
+            <MosaicApp key={app.href} app={app} />
           ))}
-        </ul>
-      ) : null}
-
-      {added ? (
-        <p className="text-sm" role="status">
-          {t.passkeyAdded}
-        </p>
-      ) : hasPasskey ? null : (
-        <Button variant="outline" className="h-11 text-base" onClick={addPasskey} disabled={!!pending}>
-          {pending === "passkey" ? <Loader2 className="size-4 animate-spin" /> : null}
-          {t.addPasskey}
-        </Button>
+        </Mosaic>
+      ) : (
+        <div className="bg-card flex flex-col gap-2 rounded-xl p-4 ring-1 ring-foreground/10">
+          <p>{t.appsNoneHint}</p>
+          <p className="font-medium break-words">{email}</p>
+        </div>
       )}
-      {errorText ? (
-        <p className="text-destructive text-sm" role="alert">
-          {errorText}
-        </p>
-      ) : null}
 
-      <div className="flex flex-wrap justify-center">
-        <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/name">{t.rename}</Link>} />
+      <PasskeyTip t={t} suggest={suggestPasskey} />
+
+      <footer className="mt-auto flex flex-wrap items-center justify-center">
         <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/account">{t.account}</Link>} />
-        <Button variant="link" className={LINK} onClick={signOut} disabled={!!pending}>
+        <LanguageSwitch lang={lang} />
+        <Button variant="link" className={LINK} onClick={signOut} disabled={leaving}>
           {t.signOut}
         </Button>
-      </div>
-    </Doorway>
+      </footer>
+    </main>
   )
 }

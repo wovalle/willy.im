@@ -7,7 +7,7 @@ from every other project** and centralize it here.
 
 People know it as **Guachi**, from *guachimán*, the Dominican watchman. When to write "Guachi" and
 when "El Guachi" is in [`app/lib/brand.ts`](app/lib/brand.ts), where the name lives. `idp`, `idp.willy.im`
-and `@willyim/idp` are identifiers and keep theirs.
+and `@willyim/idp` are identifiers and keep theirs. Who he is, how he talks and how he looks is in [`docs/guachi.md`](docs/guachi.md).
 
 Website: [willy.im/idp](https://willy.im/idp)
 
@@ -143,8 +143,8 @@ with its logo and name in white, and the guard, whose line is the page's heading
 guard moves (`app/app.css`), except for people whose device asks for less motion.
 
 The name, `logo` and `color` are part of the app's registration, like its redirect
-URIs: given to `applications.register`, or in the console, and changed by the app with
-its own key when they change.
+URIs: given to `applications.register` (over the API or MCP, there is no form for it),
+and changed in the console, or by the app with its own key.
 
 ```ts
 await api.call("applications.update", { logo: await readFile("logo.svg", "utf8") }, { app: "invoices" })
@@ -174,6 +174,9 @@ The sign-in pages (`/login`, `/name`, `/consent`, `/apps`) and the code email ar
 browser's (`app/lib/lang.ts`). An invitation is in both, because nothing says which
 one the invited person reads. The words are in `app/lib/login-copy.ts` and
 `app/lib/emails.ts`. The console is in English.
+
+An email is the app's, with its name, icon and color, and doesn't mention Guachi. All of them are
+sent from one address (`EMAIL_FROM`), under the name of the app.
 
 Consent has two forms. An app that signs people in shows what it will know. A client
 that asks for a `resource` (Claude, for an app's MCP server) gets a token with the

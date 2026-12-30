@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm"
 
 import * as schema from "../db/schema"
-import { listApplications } from "./admin.server"
+import { listApplications, type ApplicationSummary } from "./admin.server"
 import { clientDisplayName, hostOf } from "./client-display"
 import type { Look } from "./consent.server"
 import { logoSrc } from "./logo"
@@ -11,6 +11,20 @@ export type MyApp = Look & { href: string }
 
 const into = (clientId: string, redirectUri?: string) =>
   `/continue?${new URLSearchParams({ client_id: clientId, ...(redirectUri && { redirect_uri: redirectUri }) })}`
+
+type Registered = Pick<ApplicationSummary, "clientId" | "name" | "logo" | "color" | "sites" | "redirectUris">
+
+/** An app's own door, and one for each address where people know it by another name. */
+export function doorsOf(application: Registered): { own: MyApp; sites: MyApp[] } {
+  const { clientId, color, redirectUris } = application
+  return {
+    own: { name: clientDisplayName(application), logo: logoSrc(application.logo), color, href: into(clientId) },
+    sites: application.sites.flatMap(({ host, name, logo, color }) => {
+      const redirectUri = redirectUris.find((uri) => hostOf(uri) === host)
+      return redirectUri ? [{ name, logo: logoSrc(logo), color, href: into(clientId, redirectUri) }] : []
+    }),
+  }
+}
 
 /**
  * The apps a person can enter: the ones they are a member of, and the ones they
@@ -31,16 +45,11 @@ export async function appsOf(ctx: BaseServiceContext, userId: string): Promise<M
   ])
   return applications
     .flatMap((application): MyApp[] => {
-      const { app, clientId, color, disabled, redirectUris } = application
+      const { app, clientId, disabled } = application
       const member = members.some((m) => m.app === app)
       if (!app || disabled || !(member || consents.some((c) => c.clientId === clientId))) return []
-      const sites = application.sites.flatMap(({ host, name, logo, color }) => {
-        const redirectUri = redirectUris.find((uri) => hostOf(uri) === host)
-        return redirectUri ? [{ name, logo: logoSrc(logo), color, href: into(clientId, redirectUri) }] : []
-      })
-      if (sites.length && !member) return sites
-      const name = clientDisplayName(application)
-      return [{ name, logo: logoSrc(application.logo), color, href: into(clientId) }, ...sites]
+      const { own, sites } = doorsOf(application)
+      return sites.length && !member ? sites : [own, ...sites]
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 }

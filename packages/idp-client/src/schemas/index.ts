@@ -89,6 +89,16 @@ const color = z
   .nullable()
   .describe("The app's door at sign-in, `#rrggbb`: dark enough to read white on it")
 
+/** An email address, or an https page. */
+export const HELP_RE = /^(https:\/\/[^\s/]+\.\S+|[^\s@/:?]+@[^\s@/?]+\.[^\s@/?]+)$/i
+const help = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(HELP_RE, "an email address, or a page that starts with https://")
+  .nullable()
+  .describe("Where the app gives help: an email address or an https page. A button at its sign-in, for whoever can't get in")
+
 /** What people call an app at one of its addresses, when that isn't its own name. */
 export const AppSiteSchema = z.object({
   host: z.string().min(1).describe("Host of one of its redirect URIs, e.g. ink.willy.im"),
@@ -103,6 +113,7 @@ export const ApplicationSchema = z.object({
   name: z.string().nullable(),
   logo: z.string().nullable().describe("Its mark, as the text of an SVG file"),
   color: z.string().nullable(),
+  help: z.string().nullable().default(null).describe("Where it gives help: an email address or an https page"),
   sites: z.array(AppSiteSchema).describe("Its other names, by address"),
   app: z.string().nullable().describe("Application key; consumer workspace claims are filtered by this"),
   allowSignup: z.boolean().describe("Whether unknown users may sign themselves up"),
@@ -197,6 +208,7 @@ export const UpdateApplicationInput = z.object({
   name: z.string().min(1).optional(),
   logo: logo.optional(),
   color: color.optional(),
+  help: help.optional(),
   sites: z
     .array(AppSiteInput)
     .optional()

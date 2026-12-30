@@ -4,6 +4,8 @@ export default [
   route("login", "routes/login.tsx"),
   route("login/verify", "routes/login.verify.tsx"),
   route("invite/accept", "routes/invite.accept.tsx"),
+  // Whoever invited someone sends them a new one, when theirs expired.
+  route("invite/renew/:id", "routes/invite.renew.tsx"),
   // Self-service identity linking. Public entry point (it bounces to /login),
   // because the whole point is that bender can hand the URL to someone it does
   // not know yet.
@@ -22,6 +24,9 @@ export default [
   // route. This is what the `picture` claim points at when nobody uploaded one.
   route("avatar/:seed", "routes/avatar.$seed.ts"),
 
+  // An app's icon as a PNG, for the emails: mail apps drop SVG.
+  route("icon/:clientId/logo.png", "routes/icon.ts"),
+
   // RFC 8414 root-level metadata (issuer path suffixed), proxied to basePath.
   route(".well-known/oauth-authorization-server/auth", "routes/well-known/oauth-as.ts"),
   route(".well-known/openid-configuration/auth", "routes/well-known/openid.ts"),
@@ -38,4 +43,6 @@ export default [
     route("users/:userId", "routes/app/user-detail.tsx"),
     route("account", "routes/app/account.tsx"),
   ]),
+
+  route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig

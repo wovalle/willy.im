@@ -12,17 +12,27 @@ export type Options = { lang: Lang }
 
 type Fixtures = {
   t: LoginCopy
-  /** Keeps a picture of the page, in screenshots/<language>/. CI uploads them. */
+  /** Keeps a picture of the page, in screenshots/<language>/, as a phone and as a computer show it. CI uploads them. */
   shot: (page: Page, name: string) => Promise<void>
 }
+
+const DEVICES = { phone: { width: 412, height: 839 }, computer: { width: 1280, height: 800 } }
 
 export const test = base.extend<Options & Fixtures>({
   lang: ["en", { option: true }],
   t: async ({ lang }, use) => use(loginCopy[lang]),
   shot: async ({ lang }, use) =>
     use(async (page, name) => {
-      const path = `${import.meta.dirname}/screenshots/${lang}/${name}.png`
-      await page.screenshot({ path, fullPage: true, animations: "disabled" })
+      const before = page.viewportSize()!
+      for (const [device, size] of Object.entries(DEVICES)) {
+        await page.setViewportSize(size)
+        const path = `${import.meta.dirname}/screenshots/${lang}/${device}/${name}.png`
+        await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" })
+        // No page scrolls sideways.
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        expect(extra, `${name} fits a ${device}`).toBeLessThanOrEqual(0)
+      }
+      await page.setViewportSize(before)
     }),
   context: async ({ context }, use) => {
     await offline(context)

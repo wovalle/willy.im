@@ -68,6 +68,9 @@ export const applicationInvitation = sqliteTable(
       onDelete: "set null",
     }),
     expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+    // When the invited person asked for a new one, after this one expired. Null
+    // again once it is sent, so whoever invites hears about each request once.
+    renewalRequestedAt: integer("renewal_requested_at", { mode: "timestamp" }),
     createdAt: integer("created_at", { mode: "timestamp" })
       .$defaultFn(() => new Date())
       .notNull(),
