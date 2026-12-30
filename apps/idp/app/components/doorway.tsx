@@ -70,11 +70,11 @@ const LIGHT = "#ffe9b0"
 const STAR = "M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"
 
 /** The guard's movement is in app.css (`guard-*`), and off for people who ask for less of it. */
-export function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
+export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; className?: string }) {
   const color = app?.color ?? PLAIN_DOOR
   const open = pose === "open"
   return (
-    <svg viewBox="0 0 360 214" aria-hidden="true" data-pose={pose} className="block w-full">
+    <svg viewBox="0 0 360 214" aria-hidden="true" data-pose={pose} className={cn("block w-full", className)}>
       {/* The wall is a pale version of the door's color, so the door stands out. */}
       <rect width="360" height="214" fill={color} />
       <rect width="360" height="214" fill="#fff" opacity=".6" />
