@@ -14,7 +14,7 @@ import { Button } from "~/components/ui/button"
 import { appContext, type AppContext } from "~/context"
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageTitle(loginCopy[loaderData?.lang ?? "en"].renewTitle)
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].renewTitle, loaderData?.app?.name)
 }
 
 /** The invitation, for someone who may invite to its app; anyone else goes to sign in, or to their apps. */
@@ -61,12 +61,12 @@ export default function InviteRenew({ loaderData, actionData }: Route.ComponentP
     )
   if (actionData?.sent)
     return (
-      <Doorway lang={lang} app={app} pose="open" aside says={t.renewDone(email)} bold={email}>
+      <Doorway lang={lang} app={app} own pose="open" aside says={t.renewDone(email)} bold={email}>
         {home}
       </Doorway>
     )
   return (
-    <Doorway lang={lang} app={app} pose="list" aside says={t.renewHeading(email, app.name)} bold={email}>
+    <Doorway lang={lang} app={app} own pose="list" aside says={t.renewHeading(email, app.name)} bold={email}>
       <p className="text-muted-foreground text-sm">{t.renewHint}</p>
       {actionData?.error ? (
         <p className="text-destructive text-sm" role="alert">

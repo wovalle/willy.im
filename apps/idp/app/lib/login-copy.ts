@@ -16,8 +16,9 @@ const en = {
       : `Hi, I'm ${BRAND}. Tell me who you are, and I'll show you your apps.`,
   /** An app that takes only the people it invited. It doesn't say so. */
   holdListed: (app: string) => `Hi, I'm ${BRAND}. To get into ${app}, I need to confirm who you are.`,
+  /** The app speaks, as in the invitation's email. */
   holdInvited: (app: string, by: string | null) =>
-    `${by ? `${by} sent you` : "You got"} an invitation to ${app}. Before I let you in, I need to confirm it's you.`,
+    `${by ? `${by} sent you` : "You got"} an invitation to ${app}. ${app} wants to know who you are.`,
   // Never why: whether an email has an account, or an app takes only invited people, is nobody's business.
   notFoundUser: (app: string | null) => `I can't find your user${app ? ` in ${app}` : ""}.`,
   notFoundUserHint: "Try another email, or get help.",
@@ -172,7 +173,7 @@ const es: LoginCopy = {
       : `Hola, soy el ${BRAND}. Dime quién eres y te enseño tus apps.`,
   holdListed: (app) => `Hola, soy el ${BRAND}. Para poder acceder a ${app}, necesito confirmar quién eres.`,
   holdInvited: (app, by) =>
-    `${by ? `${by} te envió` : "Te enviaron"} una invitación a ${app}. Antes de dejarte pasar, necesito confirmar que eres tú.`,
+    `${by ? `${by} te envió` : "Te enviaron"} una invitación a ${app}. ${app} quiere saber quién eres.`,
   notFoundUser: (app) => `No encuentro tu usuario${app ? ` en ${app}` : ""}.`,
   notFoundUserHint: "Prueba con otro correo, o pide ayuda.",
   help: (app) => `Pedir ayuda a ${app}`,
