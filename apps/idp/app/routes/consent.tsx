@@ -106,7 +106,6 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
   if (cancelled)
     return (
       <Doorway lang={lang} app={client} pose="list" says={t.cancelled(client.name)}>
-        <p className="text-muted-foreground text-sm">{t.cancelledHint(client.name)}</p>
         <Button className={BIG} onClick={() => setCancelled(false)}>
           {t.register(client.name)}
         </Button>

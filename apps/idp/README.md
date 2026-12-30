@@ -143,8 +143,8 @@ with its logo and name in white, and the guard, whose line is the page's heading
 guard moves (`app/app.css`), except for people whose device asks for less motion.
 
 The name, `logo` and `color` are part of the app's registration, like its redirect
-URIs: given to `applications.register`, or in the console, and changed by the app with
-its own key when they change.
+URIs: given to `applications.register` (over the API or MCP, there is no form for it),
+and changed in the console, or by the app with its own key.
 
 ```ts
 await api.call("applications.update", { logo: await readFile("logo.svg", "utf8") }, { app: "invoices" })

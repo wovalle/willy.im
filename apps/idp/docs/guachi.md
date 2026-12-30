@@ -34,6 +34,9 @@ He speaks in the first person, in Spanish (with *tú*) and in English. One rule 
 - He never says why someone can't get in: not that an email has no account, nor that an app
   takes only invited people. "I can't find your user in Colmado", and where to get help.
 - He says "I" for what he does. An error is never the person's fault.
+- As few words as possible. Text that repeats the title or the button, explains what the screen
+  already shows, or answers a question nobody asked is deleted. Help text stays only when a wrong
+  choice costs someone something.
 
 ## How he looks
 

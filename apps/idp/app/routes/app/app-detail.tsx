@@ -326,7 +326,6 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
       <Card>
         <CardHeader>
           <CardTitle>Settings</CardTitle>
-          <CardDescription>How it looks, who can enter, where people get help, and the details its developer needs.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -397,7 +396,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               className="border-input bg-transparent placeholder:text-muted-foreground focus-visible:ring-ring/50 aria-invalid:border-destructive min-h-16 w-full rounded-md border px-3 py-2 font-mono text-xs shadow-xs focus-visible:ring-[3px] focus-visible:outline-none"
               disabled={busy}
             />
-            <p className="text-muted-foreground text-xs">Where people land after signing in. Full addresses, one per line.</p>
+            <p className="text-muted-foreground text-xs">Full addresses, one per line.</p>
             {field === "redirectUris" && error ? (
               <p role="alert" className="text-destructive text-sm">
                 {error}
@@ -421,7 +420,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-col gap-2 border-t pt-4">
             <Label>Client secret</Label>
             <p className="text-muted-foreground text-xs">
-              It can't be shown again. If you replace it, nobody can sign in until the app has the new one.
+              If you replace it, nobody can sign in until the app has the new one.
             </p>
             <Form method="post">
               <input type="hidden" name="intent" value="rotate" />
@@ -491,7 +490,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               className={FIELD}
             />
             <p id="help-hint" className="text-muted-foreground text-xs">
-              An email or a page. Someone who can't get in sees it as a button, so anyone can see it.
+              An email or a page that anyone can see.
             </p>
             {field === "help" && error ? (
               <p role="alert" className="text-destructive text-sm">
@@ -515,7 +514,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
       <Card>
         <CardHeader>
           <CardTitle>Workspaces</CardTitle>
-          <CardDescription>Separate spaces inside this app, each with its own people.</CardDescription>
+          <CardDescription>Separate spaces, each with its own people.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {workspaces.length === 0 ? (
@@ -590,10 +589,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             <Users className="text-muted-foreground size-4" aria-hidden="true" />
             Members
           </CardTitle>
-          <CardDescription>
-            The app's admins can do everything here. Members can do only what you tick. Someone Guachi already knows
-            is added right away; anyone else gets an invitation by email.
-          </CardDescription>
+          <CardDescription>Admins can do everything. Members can do only what you tick.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           {memberError ? (
@@ -700,10 +696,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             <Terminal className="text-muted-foreground size-4" aria-hidden="true" />
             API keys
           </CardTitle>
-          <CardDescription>
-            They let a program manage this app here, with the permissions you pick. It sends the key as{" "}
-            <code className="font-mono text-xs">Authorization: Bearer &lt;key&gt;</code>.
-          </CardDescription>
+          <CardDescription>They let a program manage this app here, with the permissions you pick.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           {createdApiKey ? (
@@ -754,7 +747,6 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             <Users className="text-muted-foreground size-4" aria-hidden="true" />
             People in workspaces
           </CardTitle>
-          <CardDescription>Everyone who belongs to a workspace of this app.</CardDescription>
         </CardHeader>
         <CardContent>
           {people.length === 0 ? (
@@ -790,7 +782,6 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             <ScrollText className="text-muted-foreground size-4" aria-hidden="true" />
             Recent activity
           </CardTitle>
-          <CardDescription>Changes to members, keys and workspaces, and who made them.</CardDescription>
         </CardHeader>
         <CardContent>
           {audit.length === 0 ? (
@@ -837,7 +828,6 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
       <Card className="border-destructive/40">
         <CardHeader>
           <CardTitle className="text-destructive">Delete this app</CardTitle>
-          <CardDescription>Nobody will be able to sign in to it through Guachi.</CardDescription>
         </CardHeader>
         <CardContent>
           <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -977,10 +967,7 @@ function PermissionsCatalog({
     <Card>
       <CardHeader>
         <CardTitle>What people can do in {appName}</CardTitle>
-        <CardDescription>
-          Each line is one thing a person can be allowed to do in {appName}. You choose who gets which in Members.
-          The app's admins can do all of it.
-        </CardDescription>
+        <CardDescription>You choose who gets which in Members. Admins have them all.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {catalog.length === 0 ? (
@@ -1017,7 +1004,7 @@ function PermissionsCatalog({
           <div className="flex flex-col gap-2">
             <h3 className="font-medium">One by one</h3>
             <p className="text-muted-foreground text-sm">
-              {appName} has things you can share one at a time, like a single chat. You pick which ones in Members.
+              Things you can share one at a time, like a single chat.
             </p>
             <Rows>
               {resourceTypes.map((t) => (
@@ -1042,7 +1029,7 @@ function PermissionsCatalog({
               Add a new permission
             </h3>
             <p id="add-permission-hint" className="text-muted-foreground text-sm">
-              Only when {appName}'s code already checks for it. Write its key exactly as the code has it.
+              Write its key exactly as {appName}'s code has it.
             </p>
             <Label htmlFor="add-permission" className="mt-1">
               Key
@@ -1107,8 +1094,7 @@ function RemovePermission({ permission, holders, busy }: { permission: string; h
         <AlertDialogHeader>
           <AlertDialogTitle>Remove "{permissionName(permission)}"?</AlertDialogTitle>
           <AlertDialogDescription>
-            {holders} {holders === 1 ? "person has" : "people have"} this permission, and will lose it. You can add it
-            again later.
+            {holders} {holders === 1 ? "person" : "people"} will lose it.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -1507,7 +1493,7 @@ function MemberRow({
             <AlertDialogHeader>
               <AlertDialogTitle>Remove {member.email}?</AlertDialogTitle>
               <AlertDialogDescription>
-                They lose their access to {app.appName}. You can invite them again later.
+                They lose their access to {app.appName}.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -1663,7 +1649,7 @@ function ApiKeyRow({ apiKey, busy, canRevoke }: { apiKey: ApiKeyRowData; busy: b
               <AlertDialogHeader>
                 <AlertDialogTitle>Turn off “{apiKey.name}” for good?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  It stops working right away, and so does the program that uses it. This can't be undone.
+                  The program that uses it stops working right away.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

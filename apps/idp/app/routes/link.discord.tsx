@@ -130,7 +130,7 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
       </dl>
       {linkedId ? (
         <>
-          <p className="text-muted-foreground text-sm">{t.discordWhy} {t.discordNoAnswer}</p>
+          <p className="text-muted-foreground text-sm">{t.discordNoAnswer}</p>
           <Button
             variant="outline"
             className="h-11 text-base"
