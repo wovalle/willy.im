@@ -60,8 +60,8 @@ function withBold(text: string, name: string): ReactNode {
     return (
       <>
         {text.slice(0, at)}
-        {/* An email moves to its own line before it breaks. */}
-        <strong className="inline-block max-w-full font-bold">{name}</strong>
+        {/* An email moves to the next line whole, unless it wouldn't fit there either. */}
+        <strong className={cn("font-bold", name.length <= 26 && "whitespace-nowrap")}>{name}</strong>
         {text.slice(end)}
       </>
     )
