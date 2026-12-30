@@ -1,5 +1,11 @@
 # @willyim/idp
 
+## 2.3.0
+
+### Minor Changes
+
+- d96ae34: An app can register where it gives help (`help` in `applications.update`): an email address or an https page, shown at its sign-in to whoever can't get in.
+
 ## 2.2.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @willyim/kit
 
+## 0.22.1
+
+### Patch Changes
+
+- Updated dependencies [d96ae34]
+  - @willyim/idp@2.3.0
+
 ## 0.22.0
 
 ### Minor Changes
