@@ -175,6 +175,9 @@ browser's (`app/lib/lang.ts`). An invitation is in both, because nothing says wh
 one the invited person reads. The words are in `app/lib/login-copy.ts` and
 `app/lib/emails.ts`. The console is in English.
 
+An email is the app's, with its name, icon and color, and doesn't mention Guachi. All of them are
+sent from one address (`EMAIL_FROM`), under the name of the app.
+
 Consent has two forms. An app that signs people in shows what it will know. A client
 that asks for a `resource` (Claude, for an app's MCP server) gets a token with the
 person's own permissions there, so the page says it can use that app as them

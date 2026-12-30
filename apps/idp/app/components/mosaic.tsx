@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import type { Look } from "~/lib/consent.server"
 import type { MyApp } from "~/lib/my-apps.server"
 import { cn } from "~/lib/utils"
-import { PLAIN_DOOR } from "~/components/doorway"
+import { PLAIN_DOOR } from "~/lib/app-icon"
 
 /** An app's icon: its logo on its color, or its initial. Decorative: its name is always next to it. */
 export function AppIcon({ app, className }: { app: Look; className?: string }) {

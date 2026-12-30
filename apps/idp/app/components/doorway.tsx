@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { PLAIN_DOOR } from "~/lib/app-icon"
 import type { Look } from "~/lib/consent.server"
 import type { Lang } from "~/lib/lang"
 import { cn } from "~/lib/utils"
@@ -101,9 +102,6 @@ export function Greeting({ bold, children }: { bold?: string | null; children: s
     </div>
   )
 }
-
-/** The door of an app that chose no color. */
-export const PLAIN_DOOR = "#2c3c72"
 
 const SKIN = "#a9693f"
 const UNIFORM = "#23315e"
