@@ -1,5 +1,3 @@
-import type { Look } from "./consent.server"
-
 /**
  * An app's icon as a picture any mail app draws: Gmail and Outlook drop SVG, so
  * `GET /icon/:clientId/logo.png` (routes/icon.ts) turns the registered logo into a PNG.
@@ -19,7 +17,7 @@ function toBase64(text: string): string {
 }
 
 /** Where that picture is. `v` changes with the look, because mail apps keep a copy for good. */
-export function iconPath(clientId: string, look: Pick<Look, "logo" | "color">, host: string | null = null): string | null {
+export function iconPath(clientId: string, look: { logo: string | null; color: string | null }, host: string | null = null): string | null {
   if (!look.logo) return null
   let hash = 0x811c9dc5
   for (const char of `${look.color}${look.logo}`) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193)
