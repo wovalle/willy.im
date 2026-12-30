@@ -1,0 +1,47 @@
+name: tmp guachi
+on:
+  push:
+    branches: [tmp-guachi-2]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: npm ci
+      - run: npm run typecheck --workspace=idp
+        if: always()
+      - run: npm run test --workspace=idp
+        if: always()
+      - run: npm test --workspace=@willyim/idp
+        if: always()
+      - run: cd apps/idp && CLOUDFLARE_DATABASE_ID=x CLOUDFLARE_ACCOUNT_ID=x CLOUDFLARE_TOKEN=x npx drizzle-kit generate --name check; git status --short; git diff | head -50
+        if: always()
+  pictures:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { set: [pictures, real] } }
+    name: ${{ matrix.set }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: cd apps/idp && mkdir -p public/email && node e2e/face.mjs
+      - if: matrix.set == 'real'
+        run: cat apps/idp/e2e/real.sql >> apps/idp/e2e/seed.sql && npm run e2e --workspace=idp -- real
+      - if: matrix.set == 'pictures'
+        run: rm apps/idp/e2e/real.spec.ts && npm run e2e --workspace=idp
+      - if: always()
+        run: |
+          pip install pillow -q
+          python3 - <<'P'
+          import glob
+          from PIL import Image
+          for f in glob.glob('apps/idp/e2e/screenshots/**/*.png', recursive=True):
+              Image.open(f).convert('RGB').save(f[:-3] + 'webp', quality=82)
+          P
+          echo PICTURES-START; (find apps/idp/e2e/screenshots -name '*.webp'; echo apps/idp/public/email/guachi.png) | tar -cz -T - | base64 -w 4000; echo PICTURES-END
