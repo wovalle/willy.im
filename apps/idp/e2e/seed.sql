@@ -44,3 +44,25 @@ VALUES
   ('t3', 't3', 'https://claude.ai/oauth/mcp-oauth-client-metadata', 'rosa', '[]', (unixepoch() + 86400) * 1000, unixepoch() * 1000),
   ('t4', 't4', 'https://claude.ai/oauth/claude-code-client-metadata', 'luis', '[]', (unixepoch() + 86400) * 1000, unixepoch() * 1000),
   ('t5', 't5', 'claude-old', 'rosa', '[]', (unixepoch() - 30 * 86400) * 1000, (unixepoch() - 60 * 86400) * 1000);
+
+-- Someone with a few apps, and someone with none yet (screens.spec.ts).
+INSERT INTO oauth_client (id, client_id, client_secret, name, icon, redirect_uris, token_endpoint_auth_method, metadata, created_at, updated_at)
+VALUES
+  ('taller', 'taller', 'x', 'Taller', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#fff" d="M24 4l17.300 10v20L24 44 6.700 34V14z"/><circle cx="24" cy="24" r="8" fill="#9a3412"/></svg>', '["http://127.0.0.1:4102/auth/callback"]', 'client_secret_post',
+   '{"app":"taller","allow_signup":false,"color":"#9a3412"}', unixepoch() * 1000, unixepoch() * 1000),
+  ('biblioteca', 'biblioteca', 'x', 'Biblioteca', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#fff" d="M6 9h11v30H6zM19.500 9h9v30h-9z"/><path fill="#ffd66b" d="M30.500 11.500l7.700-2 7.300 28-7.700 2z"/></svg>', '["http://127.0.0.1:4103/auth/callback"]', 'client_secret_post',
+   '{"app":"biblioteca","allow_signup":true,"color":"#0d6e68"}', unixepoch() * 1000, unixepoch() * 1000),
+  ('radio', 'radio', 'x', 'Radio del Barrio', NULL, '["http://127.0.0.1:4104/auth/callback"]', 'client_secret_post',
+   '{"app":"radio","allow_signup":true,"color":"#4a2c1d"}', unixepoch() * 1000, unixepoch() * 1000);
+
+INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+VALUES
+  ('carla-es', 'Carla Peña', 'carla-es@example.com', 1, unixepoch() * 1000, unixepoch() * 1000),
+  ('carla-en', 'Carla Peña', 'carla-en@example.com', 1, unixepoch() * 1000, unixepoch() * 1000),
+  ('nuevo-es', 'Pedro Marte', 'nuevo-es@example.com', 1, unixepoch() * 1000, unixepoch() * 1000),
+  ('nuevo-en', 'Pedro Marte', 'nuevo-en@example.com', 1, unixepoch() * 1000, unixepoch() * 1000);
+
+INSERT INTO application_member (id, application_id, user_id, role, created_at)
+SELECT c.id || '-' || u.id, c.id, u.id, CASE WHEN c.id = 'taller' THEN 'admin' ELSE 'member' END, unixepoch()
+FROM oauth_client c JOIN user u ON u.id IN ('carla-es', 'carla-en', 'luis')
+WHERE c.id IN ('colmado', 'finca', 'taller', 'biblioteca', 'radio');

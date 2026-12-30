@@ -19,9 +19,11 @@ export default defineConfig({
           BETTER_AUTH_SECRET: "e2e-only-not-a-secret-e2e-only-not-a-secret",
           IDP_EXTRA_DOMAINS: "",
           ADMIN_EMAILS: "admin-es@example.com,admin-en@example.com",
-          // Enough for the button to show; nothing here reaches Google.
+          // Enough for the buttons to show; nothing here reaches Google or Discord.
           GOOGLE_CLIENT_ID: "e2e",
           GOOGLE_CLIENT_SECRET: "e2e",
+          DISCORD_CLIENT_ID: "e2e",
+          DISCORD_CLIENT_SECRET: "e2e",
         },
       },
     }),
