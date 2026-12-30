@@ -3,7 +3,6 @@ import { Link } from "react-router"
 import type { Route } from "./+types/users"
 import { consoleContext } from "~/lib/console.server"
 import { Avatar } from "~/components/avatar"
-import { Badge } from "~/components/ui/badge"
 import {
   Table,
   TableBody,
@@ -24,13 +23,13 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
   const { users } = loaderData
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-semibold tracking-tight">Users</h1>
+      <h1 className="text-xl font-semibold tracking-tight">People</h1>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Email</TableHead>
             <TableHead>Name</TableHead>
-            <TableHead>Verified</TableHead>
+            <TableHead>Email confirmed</TableHead>
             <TableHead>Joined</TableHead>
           </TableRow>
         </TableHeader>
@@ -38,7 +37,7 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
           {users.length === 0 ? (
             <TableRow>
               <TableCell colSpan={4} className="text-muted-foreground">
-                No users yet.
+                Nobody yet.
               </TableCell>
             </TableRow>
           ) : (
@@ -55,9 +54,9 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
                     {u.email}
                   </Link>
                 </TableCell>
-                <TableCell>{u.name || "—"}</TableCell>
+                <TableCell>{u.name}</TableCell>
                 <TableCell>
-                  {u.emailVerified ? <Badge variant="secondary">verified</Badge> : "—"}
+                  {u.emailVerified ? "Yes" : "No"}
                 </TableCell>
                 <TableCell className="text-muted-foreground text-xs">
                   {new Date(u.createdAt).toLocaleDateString()}

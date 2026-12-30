@@ -1,28 +1,33 @@
 import { useState } from "react"
 import { Form, redirect, useNavigate, useNavigation, useRevalidator } from "react-router"
-import { Check, Fingerprint, Loader2, Plus, Trash2 } from "lucide-react"
+import { Check, Fingerprint, Loader2, Trash2 } from "lucide-react"
 
 import type { Route } from "./+types/account"
-import { consoleContext } from "~/lib/console.server"
-import { authClient, authErrorText } from "~/lib/auth-client"
-import { BRAND, pageTitle } from "~/lib/brand"
+import { consoleContext, consoleLang } from "~/lib/console.server"
+import { authClient } from "~/lib/auth-client"
+import { pageTitle } from "~/lib/brand"
 import { googleConfigured } from "~/lib/google.server"
+import { loginCopy, signInErrorText, type LoginCopy } from "~/lib/login-copy"
 import { NAME_MAX_LENGTH } from "~/lib/name-step"
 import { Avatar } from "~/components/avatar"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
+import { Label } from "~/components/ui/label"
 import { appContext } from "~/context"
 
-export function meta() {
-  return pageTitle("Account")
+export function meta({ loaderData }: Route.MetaArgs) {
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].accountTitle)
 }
+
+/** Tall enough for a thumb. */
+const FIELD = "h-11 sm:h-9"
 
 type Passkey = { id: string; name?: string | null }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
-  await consoleContext(context, request, null)
+  const { caller } = await consoleContext(context, request, null)
   // Server-rendered: passkeys come from the loader (session-authenticated), not a
   // client fetch. Add/delete still run client-side (WebAuthn), then revalidate.
   const passkeys = (await context.services.auth.api.listPasskeys({
@@ -35,6 +40,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   const google = googleConfigured(context.getAppEnv()) && !session?.session.impersonatedBy
   const accounts = google ? await context.services.auth.api.listUserAccounts({ headers: request.headers }) : []
   return {
+    lang: consoleLang(caller, request),
     google: google
       ? {
           connected: accounts.some((account) => account.providerId === "google"),
@@ -71,21 +77,22 @@ export async function action({ request, context: router }: Route.ActionArgs) {
 }
 
 /** A callback's `?error=`, in words the person can act on; null when they backed out. */
-function googleErrorText(code: string): string | null {
+function googleErrorText(t: LoginCopy, code: string): string | null {
   switch (code) {
     case "access_denied":
       return null
     case "account_already_linked_to_different_user":
-      return `That Google account already opens a different ${BRAND} account. Pick another one.`
+      return t.googleTaken
     case "unable_to_link_account":
-      return "Google hasn't verified the email on that account. Verify it with Google, then try again."
+      return t.googleUnverified
     default:
-      return "Google didn't finish connecting. Try again."
+      return t.googleFailed
   }
 }
 
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { user, passkeys, google } = loaderData
+  const { lang, user, passkeys, google } = loaderData
+  const t = loginCopy[lang]
   const navigate = useNavigate()
   const revalidator = useRevalidator()
   const [pending, setPending] = useState<null | "signout" | "add" | string>(null)
@@ -101,16 +108,12 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   async function addPasskey(e: React.FormEvent) {
     e.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed) {
-      setError("Give the passkey a name first.")
-      return
-    }
     setError(null)
     setPending("add")
     try {
       const res = await authClient.passkey.addPasskey({ name: trimmed })
       if (res?.error) {
-        setError(res.error.message ?? "Couldn't add passkey.")
+        setError(signInErrorText(t, null, res.error, t.passkeyFailed))
         return
       }
       setName("")
@@ -134,26 +137,24 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div lang={lang} className="flex flex-col gap-6">
       <header className="flex items-center gap-3">
         {user.id ? <Avatar userId={user.id} src={user.image} size={48} /> : null}
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{user.name || user.email}</h1>
-          <p className="text-muted-foreground text-sm">{user.email}</p>
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight">{t.accountTitle}</h1>
+          <p className="text-muted-foreground truncate text-sm">{user.email}</p>
         </div>
       </header>
 
-      <NameCard name={user.name ?? ""} />
+      <NameCard t={t} name={user.name ?? ""} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Passkeys</CardTitle>
-          <CardDescription>Sign in without a code, using your device or password manager.</CardDescription>
+          <CardTitle>{t.passkeysTitle}</CardTitle>
+          <CardDescription>{t.passkeysHint}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {passkeys.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No passkeys yet. Add one below.</p>
-          ) : (
+          {passkeys.length === 0 ? null : (
             <ul className="flex flex-col gap-1">
               {passkeys.map((pk) => (
                 <li
@@ -162,11 +163,11 @@ export default function Account({ loaderData }: Route.ComponentProps) {
                 >
                   <span className="flex items-center gap-2 text-sm">
                     <Fingerprint className="text-muted-foreground size-4" />
-                    {pk.name || "Unnamed passkey"}
+                    {pk.name || t.passkeyUnnamed}
                   </span>
                   <button
                     type="button"
-                    aria-label={`Delete passkey ${pk.name ?? ""}`}
+                    aria-label={t.passkeyRemove(pk.name || t.passkeyUnnamed)}
                     onClick={() => removePasskey(pk.id)}
                     disabled={!!pending}
                     className="text-muted-foreground hover:text-destructive -m-2 rounded-md p-2 disabled:opacity-50"
@@ -182,18 +183,22 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             </ul>
           )}
 
-          <form onSubmit={addPasskey} className="flex gap-2">
-            <Input
-              aria-label="Passkey name"
-              placeholder="Name (e.g. 1Password, MacBook)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={!!pending}
-            />
-            <Button type="submit" variant="outline" disabled={!!pending || !name.trim()}>
-              {pending === "add" ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-              Add passkey
-            </Button>
+          <form onSubmit={addPasskey} className="flex flex-col gap-2">
+            <Label htmlFor="passkey-name">{t.passkeyName}</Label>
+            <div className="flex gap-2">
+              <Input
+                id="passkey-name"
+                placeholder={t.passkeyNamePlaceholder}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={!!pending}
+                className={FIELD}
+              />
+              <Button type="submit" variant="outline" disabled={!!pending || !name.trim()} className={FIELD}>
+                {pending === "add" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
+                {t.passkeyNew}
+              </Button>
+            </div>
           </form>
           {error ? (
             <p role="alert" className="text-destructive text-sm">
@@ -203,41 +208,37 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         </CardContent>
       </Card>
 
-      {google ? <GoogleCard {...google} /> : null}
+      {google ? <GoogleCard t={t} {...google} /> : null}
 
-      <section aria-label="Session">
-        <Button variant="outline" onClick={signOut} disabled={!!pending}>
-          {pending === "signout" ? <Loader2 className="size-4 animate-spin" /> : null}
-          Sign out
-        </Button>
-      </section>
+      <Button variant="outline" onClick={signOut} disabled={!!pending} className={`${FIELD} self-start`}>
+        {pending === "signout" ? <Loader2 className="size-4 animate-spin" /> : null}
+        {t.signOut}
+      </Button>
     </div>
   )
 }
 
-function GoogleCard({ connected, error }: { connected: boolean; error: string | null }) {
+function GoogleCard({ t, connected, error }: { t: LoginCopy; connected: boolean; error: string | null }) {
   const leaving = useNavigation().formMethod === "POST"
-  const errorText = error && googleErrorText(error)
+  const errorText = error && googleErrorText(t, error)
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Google</CardTitle>
-        <CardDescription>
-          {connected ? "You can sign in with your Google account." : "Sign in with your Google account, without a code."}
-        </CardDescription>
+        <CardDescription>{t.googleHint}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-4">
         {connected ? (
           <p className="flex items-center gap-2 text-sm">
             <Check className="text-primary size-4" />
-            Connected
+            {t.googleConnected}
           </p>
         ) : (
           <Form method="post">
-            <Button type="submit" variant="outline" disabled={leaving}>
+            <Button type="submit" variant="outline" disabled={leaving} className={FIELD}>
               {leaving ? <Loader2 className="size-4 animate-spin" /> : <img src="/google.svg" alt="" className="size-4" />}
-              Connect Google
+              {t.googleConnect}
             </Button>
           </Form>
         )}
@@ -251,7 +252,7 @@ function GoogleCard({ connected, error }: { connected: boolean; error: string | 
   )
 }
 
-function NameCard({ name: current }: { name: string }) {
+function NameCard({ t, name: current }: { t: LoginCopy; name: string }) {
   const revalidator = useRevalidator()
   const [name, setName] = useState(current)
   const [pending, setPending] = useState(false)
@@ -263,7 +264,7 @@ function NameCard({ name: current }: { name: string }) {
     setError(null)
     setPending(true)
     const { error } = await authClient.updateUser({ name: trimmed })
-    if (error) setError(authErrorText(error, "Couldn't save your name."))
+    if (error) setError(signInErrorText(t, null, error, t.nameFailed))
     // The header shows it too, so the layout has to read it again.
     else await revalidator.revalidate()
     setPending(false)
@@ -272,22 +273,23 @@ function NameCard({ name: current }: { name: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Name</CardTitle>
-        <CardDescription>Shown in every app where you use your {BRAND} account.</CardDescription>
+        <CardTitle>{t.accountName}</CardTitle>
+        <CardDescription>{t.accountNameHint}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form onSubmit={save} className="flex gap-2">
           <Input
-            aria-label="Name"
+            aria-label={t.accountName}
             autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={NAME_MAX_LENGTH}
             disabled={pending}
+            className={FIELD}
           />
-          <Button type="submit" variant="outline" disabled={pending || !trimmed || trimmed === current}>
+          <Button type="submit" variant="outline" disabled={pending || !trimmed || trimmed === current} className={FIELD}>
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-            Save
+            {t.save}
           </Button>
         </form>
         {error ? (

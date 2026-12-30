@@ -3,9 +3,11 @@ import { eq, and } from "drizzle-orm"
 
 import type { Route } from "./+types/link.discord"
 import * as schema from "~/db/schema"
-import { BRAND, pageTitle } from "~/lib/brand"
+import { pageTitle } from "~/lib/brand"
+import { langOf } from "~/lib/lang"
+import { loginCopy, type LoginCopy } from "~/lib/login-copy"
+import { Doorway } from "~/components/doorway"
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
 import { appContext } from "~/context"
 
 /**
@@ -27,22 +29,22 @@ import { appContext } from "~/context"
 
 const PROVIDER = "discord"
 
-/** Better Auth's callback error codes, in words the person can act on. */
-function errorMessage(code: string): string {
+/** Better Auth's callback error codes, in words the person can act on; null when they backed out. */
+function errorText(t: LoginCopy, code: string): string | null {
   switch (code) {
-    case "unable_to_link_account":
-      return "Discord says the email on that account isn't verified. Verify it in Discord (User Settings → My Account), then try again."
-    case "account_already_linked_to_different_user":
-      return `That Discord account is already linked to a different ${BRAND} account. Ask an admin to move it.`
     case "access_denied":
-      return "Discord sign-in was cancelled. Nothing changed — try again."
+      return null
+    case "unable_to_link_account":
+      return t.discordUnverified
+    case "account_already_linked_to_different_user":
+      return t.discordTaken
     default:
-      return `Discord didn't complete the connection (${code}). Nothing changed — try again.`
+      return `${t.discordFailed} (${code})`
   }
 }
 
-export function meta() {
-  return pageTitle("Link Discord")
+export function meta({ loaderData }: Route.MetaArgs) {
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].discordTitle)
 }
 
 export async function loader({ request, context: router }: Route.LoaderArgs) {
@@ -64,10 +66,11 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     .limit(1)
 
   return {
+    lang: langOf(request),
     email: session.user.email,
     linkedId: linked?.externalId ?? null,
     configured: !!context.getAppEnv("DISCORD_CLIENT_ID") && !!context.getAppEnv("DISCORD_CLIENT_SECRET"),
-    error: new URL(request.url).searchParams.get("error"),
+    error: /^\w{1,60}$/.exec(new URL(request.url).searchParams.get("error") ?? "")?.[0] ?? null,
   }
 }
 
@@ -101,53 +104,48 @@ export async function action({ request, context: router }: Route.ActionArgs) {
 }
 
 export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
-  const { email, linkedId, configured, error } = loaderData
+  const { lang, email, linkedId, configured, error } = loaderData
+  const t = loginCopy[lang]
+  const problem = error && errorText(t, error)
 
   return (
-    <main id="main" className="mx-auto flex min-h-svh max-w-md items-center justify-center p-6">
-      <Card className="w-full">
-        <CardHeader>
-          <CardTitle>{linkedId ? "Discord is linked" : "Link your Discord account"}</CardTitle>
-          <CardDescription>
-            {linkedId ? (
-              <>
-                Signed in as <strong>{email}</strong>. Bender knows who you are on Discord.
-              </>
-            ) : (
-              <>
-                Bender answers people it can identify. Connect Discord to <strong>{email}</strong>{" "}
-                so it knows your messages are yours.
-              </>
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {error ? (
-            <p className="text-destructive text-sm">
-              {errorMessage(error)}
-            </p>
-          ) : null}
-
-          {linkedId ? (
-            <>
-              <p className="text-muted-foreground text-sm">
-                Discord id <code>{linkedId}</code>. If bender still doesn't answer you, it's
-                permissions, not identity: ask an admin.
-              </p>
-              <Button variant="outline" render={<Link to="/account">Go to your account</Link>} />
-            </>
-          ) : configured ? (
-            <Form method="post">
-              <Button type="submit">Connect Discord</Button>
-            </Form>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              Discord sign-in isn't configured on this deployment, so there's nothing to connect
-              yet.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </main>
+    <Doorway lang={lang} app={null} pose={linkedId ? "open" : "list"} says={linkedId ? t.discordDone : t.discordAsk}>
+      {problem ? (
+        <p className="text-destructive text-sm" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <dl className="flex flex-col gap-2 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground shrink-0">{t.accountTitle}</dt>
+          <dd className="min-w-0 text-right font-medium break-words">{email}</dd>
+        </div>
+        {linkedId ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground shrink-0">{t.discordId}</dt>
+            <dd className="font-mono">{linkedId}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {linkedId ? (
+        <>
+          <p className="text-muted-foreground text-sm">{t.discordNoAnswer}</p>
+          <Button
+            variant="outline"
+            className="h-11 text-base"
+            nativeButton={false}
+            render={<Link to="/apps">{t.toApps}</Link>}
+          />
+        </>
+      ) : configured ? (
+        <Form method="post">
+          <Button type="submit" className="h-11 w-full text-base">
+            {t.discordTitle}
+          </Button>
+        </Form>
+      ) : (
+        <p className="text-muted-foreground text-sm">{t.discordOff}</p>
+      )}
+    </Doorway>
   )
 }

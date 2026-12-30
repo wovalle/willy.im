@@ -84,37 +84,38 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    /* Guachi's night shift: his uniform's navy, and the gold of his star. See docs/guachi.md. */
+    --background: #0c1226;
+    --foreground: #f7f8fc;
+    --card: #151d3b;
+    --card-foreground: #f7f8fc;
+    --popover: #151d3b;
+    --popover-foreground: #f7f8fc;
+    --primary: #ffd66b;
+    --primary-foreground: #101830;
+    --secondary: #232d56;
+    --secondary-foreground: #f7f8fc;
+    --muted: #232d56;
+    --muted-foreground: #a8b2d1;
+    --accent: #232d56;
+    --accent-foreground: #f7f8fc;
+    --destructive: #ff8f8f;
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 20%);
+    --ring: #ffd66b;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar: #151d3b;
+    --sidebar-foreground: #f7f8fc;
+    --sidebar-primary: #ffd66b;
+    --sidebar-primary-foreground: #101830;
+    --sidebar-accent: #232d56;
+    --sidebar-accent-foreground: #f7f8fc;
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-ring: #ffd66b;
 }
 
 @layer base {
@@ -127,6 +128,24 @@
   html {
     @apply font-sans;
     }
+}
+
+/* An app's door in the hallway (components/hallway.tsx). The hinges are on the
+   right, as in the guard's scene, and there is light behind it. */
+.door {
+  display: block;
+  aspect-ratio: 5 / 7;
+  padding: 5px 5px 0;
+  border-radius: 4px 4px 0 0;
+  background: #eceef5;
+  box-shadow: 0 7px 0 -1px oklch(1 0 0 / 10%);
+}
+.door:focus-visible { outline: 3px solid var(--ring); outline-offset: 4px; }
+.door-way { display: block; height: 100%; background: #ffe9b0; perspective: 32rem; }
+.door-leaf { transform-origin: 100% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .door-leaf { transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
+  .door:is(:hover, :focus-visible, :active) .door-leaf { transform: rotateY(24deg); }
 }
 
 /* The guard at the door (components/doorway.tsx) is never quite still: he sways,
