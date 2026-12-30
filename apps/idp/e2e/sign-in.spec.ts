@@ -11,6 +11,17 @@ import { codeMail, COLMADO, expect, FINCA, offline, onPage, press, test } from "
 
 const NAME = "Ana Pérez"
 
+const COLMADO_APP = { name: "Colmado", color: "#2447c4", icon: "/icon/colmado/logo.png" }
+const FINCA_APP = { name: "Finca", color: "#6a1f55", icon: "/icon/finca/logo.png" }
+
+test("the icon in an email", async ({ request }) => {
+  const icon = await request.get(COLMADO_APP.icon)
+  expect(icon.headers()["content-type"]).toBe("image/png")
+  expect((await icon.body()).subarray(1, 4).toString()).toBe("PNG")
+  // Nothing about a client that isn't one of ours.
+  expect((await request.get("/icon/nobody/logo.png")).status()).toBe(404)
+})
+
 async function askForCode(page: Page, t: LoginCopy, email: string) {
   await page.getByLabel(t.email).fill(email)
   await press(page, t.sendCode)
@@ -68,7 +79,7 @@ test("the button in the email, opened in another browser", async ({ page, browse
   const context = await browser.newContext()
   await offline(context)
   const other = await context.newPage()
-  const mail = codeEmail({ lang, app: "Colmado", ...(await codeMail(email)) })
+  const mail = codeEmail({ lang, app: COLMADO_APP, ...(await codeMail(email)) })
   await other.setContent(mail.html)
   await shot(other, "code-email")
   await other.getByRole("link").click()
@@ -83,7 +94,7 @@ test("the button in the email, opened in another browser", async ({ page, browse
 test("an invitation", async ({ page, baseURL, lang, t, shot }) => {
   const email = `invite-${lang}@example.com`
   const link = `${baseURL}/invite/accept?token=invite-${lang}`
-  await page.setContent(inviteEmail({ app: "Finca", invitedBy: "Marta Díaz", link }).html)
+  await page.setContent(inviteEmail({ app: FINCA_APP, invitedBy: "Marta Díaz", link }).html)
   await shot(page, "invite-email")
   await page.getByRole("link").first().click()
 
@@ -129,7 +140,7 @@ test("an invitation that expired, and the new one", async ({ page, browser, base
   await offline(context)
   const inviter = await context.newPage()
   const link = `${baseURL}/invite/renew/vieja-${lang}`
-  await inviter.setContent(renewalEmail({ app: "Finca", email, link }).html)
+  await inviter.setContent(renewalEmail({ app: FINCA_APP, email, link }).html)
   await shot(inviter, "renewal-email")
   await inviter.getByRole("link").first().click()
   await onPage(inviter, t.hold(null))

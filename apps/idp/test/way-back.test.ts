@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { eq } from "drizzle-orm"
 
 import * as schema from "../app/db/schema"
 import { createAuthService, type AuthService } from "../app/lib/auth.server"
+import { emailApp } from "../app/lib/consent.server"
 import { safeNext } from "../app/lib/next-url"
 import { LOGIN_QUERY_HEADER, signInLinkQuery, withoutCode, withoutSignedQuery } from "../app/lib/oauth-query"
 import { appStartUrl, wayBack } from "../app/lib/way-back.server"
@@ -181,6 +183,23 @@ describe("the sign-in link in the code email", () => {
     const subjects = h.logs.filter((l) => l.message.startsWith("[auth] OTP for ")).map((l) => l.message)
     expect(subjects[0]).toMatch(/: \d{6} es tu código para entrar a Ink$/)
     expect(subjects[1]).toMatch(/: \d{6} es tu código$/)
+  })
+
+  it("comes from the app that Claude wants to enter", async () => {
+    const mcp = "https://ink.test/mcp"
+    const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink", resources: [mcp], color: "#2447c4" })
+    const app = { name: "Ink", color: "#2447c4", icon: null }
+    expect(await emailApp(h.ctx, `?client_id=claude&resource=${encodeURIComponent(mcp)}`)).toEqual(app)
+    expect(await emailApp(h.ctx, `?client_id=claude&resource=${encodeURIComponent("https://evil.test/mcp")}`)).toBeNull()
+
+    // With a logo, its address changes when the logo does.
+    const icon = async (logo: string) => {
+      await h.ctx.db.update(schema.oauthClient).set({ icon: logo }).where(eq(schema.oauthClient.clientId, clientId))
+      return (await emailApp(h.ctx, `?client_id=${clientId}`))!.icon!
+    }
+    const [one, two] = [await icon("<svg>1</svg>"), await icon("<svg>2</svg>")]
+    expect(one).toMatch(new RegExp(`^/icon/${clientId}/logo\\.png\\?v=\\w+$`))
+    expect(two).not.toBe(one)
   })
 
   it("never lets the page's query stand in for the address or the code, or grow without end", () => {

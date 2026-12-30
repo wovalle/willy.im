@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm"
 
 import * as schema from "../db/schema"
-import { listApplications } from "./admin.server"
+import { type ApplicationSummary, listApplications } from "./admin.server"
+import { iconPath } from "./app-icon"
 import { BRAND } from "./brand"
 import { idpAudiences } from "./claims.server"
 import { clientDisplayName, clientHost, hostOf, UNNAMED_CLIENT } from "./client-display"
+import type { EmailApp } from "./emails"
 import { logoSrc } from "./logo"
 import { parseAppMetadata, unwrapJson } from "./metadata"
 import { destination } from "./oauth-query"
@@ -24,6 +26,8 @@ export type ConsentClient = {
   help: string | null
   /** False for a client_id nobody registered. */
   known: boolean
+  /** The address where it goes by another name (Ink, in Bender); null everywhere else. */
+  site: string | null
   /** One of our applications, not a client that registered itself (Claude). */
   own: boolean
 }
@@ -55,7 +59,7 @@ export async function consentClient(
         .where(eq(schema.oauthClient.clientId, clientId))
         .limit(1)
     : []
-  if (!row) return { name: UNNAMED_CLIENT, host: null, logo: null, color: null, help: null, known: false, own: false }
+  if (!row) return { name: UNNAMED_CLIENT, host: null, logo: null, color: null, help: null, known: false, site: null, own: false }
 
   const raw = unwrapJson(row.redirectUris)
   const redirectUris = Array.isArray(raw) ? raw.filter((u): u is string => typeof u === "string") : []
@@ -70,7 +74,7 @@ export async function consentClient(
   const site = own ? meta.sites.find((site) => site.host === host) : undefined
   const look = site ?? { name: null, logo: own ? row.icon : null, color: own ? meta.color : null }
   const name = look.name ?? clientDisplayName(client)
-  return { name, host: host === name ? null : host, logo: logoSrc(look.logo), color: look.color, help: own ? meta.help : null, known: true, own }
+  return { name, host: host === name ? null : host, logo: logoSrc(look.logo), color: look.color, help: own ? meta.help : null, known: true, site: site?.host ?? null, own }
 }
 
 /** The app of ours that a sign-in page's query leads to; null when it leads to none. */
@@ -82,6 +86,29 @@ export async function destinationApp(
   const client = await consentClient(ctx, clientId, redirectUri)
   return client.own ? client : null
 }
+
+/**
+ * The app that writes to someone signing in there, so the email is the app's and
+ * not ours. A client that registered itself (Claude) never names itself in one:
+ * the email comes from the app it wants to enter. Null when there is no app.
+ */
+export async function emailApp(ctx: BaseServiceContext, search: string | URLSearchParams): Promise<EmailApp | null> {
+  const { clientId, redirectUri } = destination(search)
+  const client = await consentClient(ctx, clientId, redirectUri)
+  if (client.own && clientId) return { name: client.name, color: client.color, icon: iconPath(clientId, client, client.site) }
+
+  const resources = new URLSearchParams(search).getAll("resource")
+  if (resources.length === 0) return null
+  const opened = (await listApplications(ctx)).filter((a) => a.app && a.resources.some((r) => resources.includes(r)))
+  return opened.length === 1 ? registeredApp(opened[0]!) : null
+}
+
+/** An app of ours as its emails show it. */
+export const registeredApp = (app: ApplicationSummary): EmailApp => ({
+  name: clientDisplayName(app),
+  color: app.color,
+  icon: iconPath(app.clientId, app),
+})
 
 /** An app as the door shows it. */
 export type Look = Pick<ConsentClient, "name" | "logo" | "color">

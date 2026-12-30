@@ -14,7 +14,7 @@ import * as schema from "../db/schema"
 import { BRAND } from "./brand"
 import { accessTokenClaimsFor, customClaimsFor, pictureClaimFor } from "./claims.server"
 import { hashClientSecret } from "./client-secret.server"
-import { destinationApp } from "./consent.server"
+import { emailApp } from "./consent.server"
 import { codeEmail, sender } from "./emails"
 import { reportError } from "./error-reporting.server"
 import { googleConfigured, validateGoogleUser } from "./google.server"
@@ -312,7 +312,7 @@ export function createAuthService(
           const link = `${url.origin}/login/verify?${signInLinkQuery({ email, code: otp, pageQuery })}`
           // Only our own applications: a client names itself when it registers,
           // and this email reaches whoever is typed on the page.
-          const app = (await destinationApp(context, pageQuery ?? ""))?.name ?? null
+          const app = await emailApp(context, pageQuery ?? "")
           const { subject, html } = codeEmail({
             lang: ctx?.headers ? langOf({ headers: ctx.headers }) : "en",
             app,
@@ -327,7 +327,7 @@ export function createAuthService(
           }
 
           const resend = new Resend(env.RESEND_TOKEN)
-          await resend.emails.send({ from: sender(env.EMAIL_FROM, app), to: email, subject, html })
+          await resend.emails.send({ from: sender(env.EMAIL_FROM, app?.name ?? null), to: email, subject, html })
         },
       }),
       passkey({

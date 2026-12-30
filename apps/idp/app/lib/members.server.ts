@@ -3,8 +3,8 @@ import { Resend } from "resend"
 
 import * as schema from "../db/schema"
 import { getApplicationByApp } from "./admin.server"
-import { clientDisplayName } from "./client-display"
-import { inviteEmail, renewalEmail, sender } from "./emails"
+import { registeredApp } from "./consent.server"
+import { type EmailApp, inviteEmail, renewalEmail, sender } from "./emails"
 import type { BaseServiceContext } from "./services"
 
 /** Normalize an email for storage and matching (the invite↔user join key). */
@@ -86,20 +86,20 @@ export async function claimInvitationsForUser(
   ctx.logger.info("invites.claimed", { userId: user.id, count: invites.length })
 }
 
-async function send(ctx: BaseServiceContext, to: string, app: string, email: { subject: string; html: string }, log: string) {
+async function send(ctx: BaseServiceContext, to: string, app: EmailApp, email: { subject: string; html: string }, log: string) {
   const env = ctx.getAppEnv()
   if (env.APP_ENV !== "production" || !env.RESEND_TOKEN) {
     ctx.logger.info(log)
     return
   }
   const resend = new Resend(env.RESEND_TOKEN)
-  await resend.emails.send({ from: sender(env.EMAIL_FROM, app), to, ...email })
+  await resend.emails.send({ from: sender(env.EMAIL_FROM, app.name), to, ...email })
 }
 
-/** An app by the name people know it by, not its key. */
-async function appName(ctx: BaseServiceContext, app: string) {
+/** An app by its key, as its emails show it. */
+async function appFor(ctx: BaseServiceContext, app: string): Promise<EmailApp> {
   const application = await getApplicationByApp(ctx, app)
-  return application ? clientDisplayName(application) : app
+  return application ? registeredApp(application) : { name: app, color: null, icon: null }
 }
 
 export async function sendInviteEmail(
@@ -107,7 +107,7 @@ export async function sendInviteEmail(
   args: { origin: string; email: string; token: string; app: string },
 ) {
   const link = `${args.origin}/invite/accept?token=${encodeURIComponent(args.token)}`
-  const [app, invitation] = await Promise.all([appName(ctx, args.app), getInvitationByToken(ctx, args.token)])
+  const [app, invitation] = await Promise.all([appFor(ctx, args.app), getInvitationByToken(ctx, args.token)])
   const email = inviteEmail({ app, invitedBy: invitation?.invitedBy ?? null, link })
   await send(ctx, args.email, app, email, `[invite] accept link for ${args.email}: ${link}`)
 }
@@ -148,7 +148,7 @@ export async function askForRenewal(ctx: BaseServiceContext, args: { origin: str
     .returning({ id: table.id })
   if (!first) return true
 
-  const app = await appName(ctx, invitation.applicationId)
+  const app = await appFor(ctx, invitation.applicationId)
   const link = `${args.origin}/invite/renew/${invitation.id}`
   const email = renewalEmail({ app, email: invitation.email, link })
   try {

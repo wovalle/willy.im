@@ -4,8 +4,10 @@
  *
  * To the people of the apps, Guachi is the guard at the door (guachimán): they
  * enter the app, and he checks them first. He speaks in the first person on the
- * sign-in pages and in the emails, and never asks anyone to sign in with him or
+ * sign-in pages, and never asks anyone to sign in with him or
  * to have an account of his. He signs as "Guachi", in Spanish "El Guachi".
+ *
+ * The emails are the app's own and don't mention him (emails.ts).
  *
  * Who he is, how he talks and how he looks: docs/guachi.md.
  *

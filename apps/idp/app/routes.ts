@@ -24,6 +24,9 @@ export default [
   // route. This is what the `picture` claim points at when nobody uploaded one.
   route("avatar/:seed", "routes/avatar.$seed.ts"),
 
+  // An app's icon as a PNG, for the emails: mail apps drop SVG.
+  route("icon/:clientId/logo.png", "routes/icon.ts"),
+
   // RFC 8414 root-level metadata (issuer path suffixed), proxied to basePath.
   route(".well-known/oauth-authorization-server/auth", "routes/well-known/oauth-as.ts"),
   route(".well-known/openid-configuration/auth", "routes/well-known/openid.ts"),

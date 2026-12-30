@@ -1,7 +1,7 @@
 import { useState } from "react"
 
 import { Input } from "~/components/ui/input"
-import { PLAIN_DOOR } from "~/components/doorway"
+import { PLAIN_DOOR } from "~/lib/app-icon"
 
 /** A color as `#2447c4`, picked or typed. Empty is fine: the app gets Guachi's own. */
 export function ColorField({ id, defaultValue = "", disabled }: { id: string; defaultValue?: string; disabled?: boolean }) {
