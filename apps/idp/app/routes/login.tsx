@@ -49,7 +49,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
     wayBack: asking ? back : null,
-    app: app && { name: app.name, logo: app.logo, color: app.color, help: app.help },
+    app: app && { name: app.name, logo: app.logo, color: app.color, help: app.help, listed: policy?.open === false },
     invitation:
       invitation && invitation.applicationId === policy?.app && invitation.expiresAt.getTime() > Date.now()
         ? { by: invitation.invitedBy }
@@ -93,6 +93,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     if (refused) return t.notFoundUser(appName)
     if (step === "code") return t.codeSent(email)
     if (app && invitation) return t.holdInvited(app.name, invitation.by)
+    if (app?.listed) return t.holdListed(app.name)
     return t.hold(appName)
   }
 
