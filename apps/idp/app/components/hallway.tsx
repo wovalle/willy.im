@@ -17,7 +17,7 @@ export function Hallway({ says, doors, children }: { says: string; doors: ReactN
         className="flex flex-col overflow-hidden lg:flex-col-reverse lg:bg-(--wall)"
         style={{ "--wall": `color-mix(in srgb, ${PLAIN_DOOR} 40%, white)` } as CSSProperties}
       >
-        <Scene app={null} pose="open" className="lg:w-[176%] lg:max-w-none" />
+        <Scene app={null} pose="open" className="lg:w-[178%] lg:max-w-none" />
         <div className="p-5 lg:pb-2">
           <Says className="lg:before:top-auto lg:before:-bottom-2 lg:before:left-[8.5rem]">{says}</Says>
         </div>
