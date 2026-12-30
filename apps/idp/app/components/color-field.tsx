@@ -19,7 +19,7 @@ export function ColorField({ id, defaultValue = "", disabled }: { id: string; de
       <Input
         id={id}
         name="color"
-        placeholder="#2447c4"
+        placeholder={PLAIN_DOOR}
         value={color}
         onChange={(e) => setColor(e.target.value)}
         disabled={disabled}

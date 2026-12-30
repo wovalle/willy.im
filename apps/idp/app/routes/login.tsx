@@ -49,7 +49,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     // Why Google sent them back (Better Auth's callback adds it to this URL).
     error: /^\w{1,60}$/.exec(params.get("error") ?? "")?.[0] ?? null,
     wayBack: asking ? back : null,
-    app: app && { name: app.name, logo: app.logo, color: app.color, help: app.help, inviteOnly: policy?.open === false },
+    app: app && { name: app.name, logo: app.logo, color: app.color, help: app.help },
     invitation:
       invitation && invitation.applicationId === policy?.app && invitation.expiresAt.getTime() > Date.now()
         ? { by: invitation.invitedBy }
@@ -93,7 +93,6 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     if (refused) return t.notFoundUser(appName)
     if (step === "code") return t.codeSent(email)
     if (app && invitation) return t.holdInvited(app.name, invitation.by)
-    if (app?.inviteOnly) return t.holdInviteOnly(app.name)
     return t.hold(appName)
   }
 
@@ -218,7 +217,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <Doorway lang={lang} app={app} pose={step === "code" ? "list" : "stop"} says={says()} refuses={refused}>
+    <Doorway lang={lang} app={app} pose={step === "code" ? "list" : "stop"} says={says()} bold={step === "code" ? email : appName} refuses={refused}>
       {expired ? (
         <p className="text-muted-foreground text-sm" role="status">
           {t.expired(appName)}
@@ -277,7 +276,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
                 className="h-11"
               />
             </div>
-            <Button type="submit" variant={google ? "outline" : "default"} disabled={busy || !email} className={BIG}>
+            <Button type="submit" variant={google && !email ? "outline" : "default"} disabled={busy || !email} className={BIG}>
               {pending === "email" ? <Loader2 className="size-4 animate-spin" /> : null}
               {t.sendCode}
             </Button>

@@ -89,7 +89,7 @@ export default function InviteAccept({ loaderData, actionData }: Route.Component
   const t = loginCopy[lang]
   const busy = useNavigation().state !== "idle"
   const signIn = (
-    <Button variant="outline" className={BIG} nativeButton={false} render={<Link to="/login">{t.enter(null)}</Link>} />
+    <Button className={BIG} nativeButton={false} render={<Link to="/login">{t.inviteEnter}</Link>} />
   )
 
   if (expired?.asked)

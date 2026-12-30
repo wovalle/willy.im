@@ -8,7 +8,8 @@ import { langOf } from "~/lib/lang"
 import { loginCopy } from "~/lib/login-copy"
 import { appsOf } from "~/lib/my-apps.server"
 import { LanguageSwitch } from "~/components/language-switch"
-import { Greeting, Mosaic, MosaicApp } from "~/components/mosaic"
+import { Greeting } from "~/components/doorway"
+import { Mosaic, MosaicApp } from "~/components/mosaic"
 import { PasskeyTip, tipDismissed } from "~/components/passkey-tip"
 import { Button } from "~/components/ui/button"
 import { appContext } from "~/context"
@@ -71,10 +72,10 @@ export default function MyApps({ loaderData }: Route.ComponentProps) {
 
       <footer className="mt-auto flex flex-wrap items-center justify-center">
         <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/account">{t.account}</Link>} />
+        <LanguageSwitch lang={lang} />
         <Button variant="link" className={LINK} onClick={signOut} disabled={leaving}>
           {t.signOut}
         </Button>
-        <LanguageSwitch lang={lang} />
       </footer>
     </main>
   )

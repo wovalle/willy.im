@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button"
 export function DeadEnd({ lang, missing, detail }: { lang: Lang; missing: boolean; detail?: string }) {
   const t = loginCopy[lang]
   return (
-    <Doorway lang={lang} app={null} pose="stop" says={missing ? t.notFound : t.broken}>
+    <Doorway lang={lang} app={null} pose="stop" aside says={missing ? t.notFound : t.broken}>
       {missing ? <p className="text-muted-foreground text-sm">{t.notFoundHint}</p> : null}
       {detail ? <p className="text-muted-foreground text-sm break-words">{detail}</p> : null}
       {missing ? (

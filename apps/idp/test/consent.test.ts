@@ -80,7 +80,7 @@ describe("consent screen", () => {
   it("says it is the registration, and that it is asked once", async () => {
     const { clientId } = await createApplication(h.ctx, { app: "ink", name: "Ink" })
     const first = await render({ client_id: clientId })
-    expect(first.text).toContain("Hi, Ana. To register you in Ink, I need to share this about you.")
+    expect(first.text).toMatch(/Hi, Ana\. To register you in\s+Ink\s*, I need to share this about you\./)
     expect(first.text).toContain("I only ask the first time.")
   })
 

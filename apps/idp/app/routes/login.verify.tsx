@@ -79,7 +79,7 @@ export default function LoginVerify({ loaderData }: Route.ComponentProps) {
     >
       {error ? (
         <>
-          <p className="text-destructive text-sm" role="alert">
+          <p className="text-muted-foreground text-sm">
             {/* A used code reads as a wrong one; on a link nobody mistyped it. */}
             {error.code === "INVALID_OTP" || error.code === "OTP_EXPIRED"
               ? t.linkSpent

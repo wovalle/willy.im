@@ -55,7 +55,7 @@ describe("sign-in page", () => {
     h = createTestHarness()
     const { clientId } = await createApplication(h.ctx, { app: "closed", name: "Closed" })
     const html = await render(`/login?client_id=${clientId}&sig=x&exp=9999999999`)
-    expect(html).toContain("To get into Closed, I need to confirm who you are.")
+    expect(html).toContain("Before you go into Closed, I need to know who you are.")
     expect(html).not.toContain("invit")
     expect(html).toContain("First time? Use your email.")
   })
@@ -89,10 +89,10 @@ describe("sign-in page", () => {
     const sites = [{ host: "ink.test", name: "Ink", logo: null, color: null }]
     const { clientId } = await createApplication(h.ctx, { app: "bender", name: "Bender", redirectUris, sites })
     const at = (uri: string) => render(`/login?${new URLSearchParams({ client_id: clientId, redirect_uri: uri, sig: "x" })}`)
-    expect(await at(redirectUris[0]!)).toContain("To get into Bender,")
-    expect(await at(redirectUris[1]!)).toContain("To get into Ink,")
+    expect(await at(redirectUris[0]!)).toContain("Before you go into Bender,")
+    expect(await at(redirectUris[1]!)).toContain("Before you go into Ink,")
     // One nobody registered names nothing.
-    expect(await at("https://ink.test/other")).toContain("To get into Bender,")
+    expect(await at("https://ink.test/other")).toContain("Before you go into Bender,")
   })
 
   it("keeps the app without its request, and tells invited people who invited them", async () => {
@@ -116,7 +116,7 @@ describe("sign-in page", () => {
     expect(await at("good")).toContain("Marta Díaz sent you an invitation to Finca.")
     for (const token of ["old", "elsewhere", "made-up"]) {
       const html = await at(token)
-      expect(html).toContain("To get into Finca,")
+      expect(html).toContain("Before you go into Finca,")
       expect(html).not.toContain("Marta")
     }
   })

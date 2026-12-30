@@ -98,7 +98,7 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
   const shared = [
     ...(sharesName && user.name ? [{ label: t.shareName, value: user.name }] : []),
     ...(sharesEmail ? [{ label: t.shareEmail, value: user.email }] : []),
-    ...(sharesName ? [{ label: t.sharePicture, value: t.fromAccount }] : []),
+    ...(sharesName ? [{ label: t.sharePicture, value: <Avatar key="picture" userId={user.id} src={user.image} size={32} /> }] : []),
   ]
   const opened = new Intl.ListFormat(lang).format(opens.map((app) => app.name))
   const alsoKnows = sharesName && sharesEmail ? t.what.both : sharesName ? t.what.name : t.what.email
@@ -107,10 +107,10 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
     return (
       <Doorway lang={lang} app={client} pose="list" says={t.cancelled(client.name)}>
         <p className="text-muted-foreground text-sm">{t.cancelledHint(client.name)}</p>
-        <Button className={BIG} nativeButton={false} render={<Link to="/">{t.toApps}</Link>} />
-        <Button variant="outline" className={BIG} onClick={() => setCancelled(false)}>
-          {t.goBack}
+        <Button className={BIG} onClick={() => setCancelled(false)}>
+          {t.register(client.name)}
         </Button>
+        <Button variant="outline" className={BIG} nativeButton={false} render={<Link to="/">{t.toApps}</Link>} />
       </Doorway>
     )
 
@@ -119,7 +119,7 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
       lang={lang}
       // What opens, when it's Claude asking for one of the apps.
       app={opens.length === 1 ? opens[0] : client}
-      pose={opened ? "list" : "open"}
+      pose="list"
       says={
         opened
           ? t.connectHeading(client.name, opened)
@@ -144,7 +144,7 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
       ) : shared.length > 0 ? (
         <dl className="flex flex-col gap-2 text-sm">
           {shared.map(({ label, value }) => (
-            <div key={label} className="flex justify-between gap-4">
+            <div key={label} className="flex items-center justify-between gap-4">
               <dt className="text-muted-foreground shrink-0">{label}</dt>
               <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
             </div>
@@ -152,6 +152,12 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
         </dl>
       ) : null}
 
+      {!opened && sharesEmail ? (
+        // The list above already says who they are.
+        <a href={login} className="self-end text-sm underline underline-offset-4">
+          {t.changeAccount(user.name)}
+        </a>
+      ) : (
       <div className="flex items-center gap-3 rounded-lg border p-3 text-sm">
         <Avatar userId={user.id} src={user.image} size={32} />
         <div className="min-w-0 flex-1">
@@ -162,6 +168,7 @@ export default function Consent({ loaderData }: Route.ComponentProps) {
           {t.changeAccount(user.name)}
         </a>
       </div>
+      )}
 
       {error ? (
         <p className="text-destructive text-sm" role="alert">

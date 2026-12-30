@@ -1,4 +1,5 @@
 import { Link } from "react-router"
+import { ChevronRight } from "lucide-react"
 
 import type { Route } from "./+types/users"
 import { consoleContext } from "~/lib/console.server"
@@ -11,7 +12,9 @@ import { appContext } from "~/context"
 export async function loader({ request, context: router }: Route.LoaderArgs) {
   const context = router.get(appContext)
   const ctx = await consoleContext(context, request, null, "*")
-  return { users: (await ctx.services.users.list()).users }
+  const { users } = await ctx.services.users.list()
+  const name = (u: (typeof users)[number]) => u.name || u.email
+  return { users: users.sort((a, b) => name(a).localeCompare(name(b)) || a.email.localeCompare(b.email)) }
 }
 
 export default function AdminUsers({ loaderData }: Route.ComponentProps) {
@@ -37,6 +40,7 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
                 </span>
                 {u.emailVerified ? null : <Badge variant="outline">Email not confirmed</Badge>}
                 <span className="text-muted-foreground hidden shrink-0 text-sm sm:block">Joined {day(u.createdAt)}</span>
+                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
               </Link>
             </li>
           ))}
