@@ -99,7 +99,7 @@ export default function Name({ loaderData }: Route.ComponentProps) {
           <p className="text-muted-foreground text-sm">{t.nameIntro(appName)}</p>
           <Button type="submit" disabled={pending || !name.trim()} className="h-11 text-base">
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-            {loaderData.name ? t.save : t.nameSave}
+            {t.nameSave}
           </Button>
           {error ? (
             <p className="text-destructive text-sm" role="alert">

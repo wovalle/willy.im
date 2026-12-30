@@ -10,17 +10,11 @@ import {
 import { getLuchy, LuchyScript } from "luchy/react-router"
 
 import type { Route } from "./+types/root"
-import { DeadEnd } from "~/components/dead-end"
-import { langOf } from "~/lib/lang"
-import { loginCopy } from "~/lib/login-copy"
 import "./app.css"
 
-export async function loader({ request, context }: Route.LoaderArgs) {
-  return {
-    lang: langOf(request),
-    // The browser script's config, with the request's identity already signed.
-    luchy: await getLuchy(context),
-  }
+/** The browser script's config, with the request's identity already signed. */
+export async function loader({ context }: Route.LoaderArgs) {
+  return { luchy: await getLuchy(context) }
 }
 
 export const links: Route.LinksFunction = () => [
@@ -33,13 +27,11 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root")
-  const lang = data?.lang ?? "en"
   return (
-    <html lang={lang} className="dark">
+    <html lang="en" className="dark">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#0c1226" />
         <Meta />
         <Links />
       </head>
@@ -48,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           href="#main"
           className="sr-only focus:not-sr-only focus:bg-background focus:text-foreground focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:px-3 focus:py-2 focus:text-sm"
         >
-          {loginCopy[lang].skip}
+          Skip to content
         </a>
         {children}
         <ScrollRestoration />
@@ -64,9 +56,28 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const lang = useRouteLoaderData<typeof loader>("root")?.lang ?? "en"
-  if (isRouteErrorResponse(error))
-    return <DeadEnd lang={lang} missing={error.status === 404} detail={error.status === 404 ? undefined : `${error.status}`} />
-  const detail = import.meta.env.DEV && error instanceof Error ? error.stack : undefined
-  return <DeadEnd lang={lang} missing={false} detail={detail} />
+  let message = "Oops!"
+  let details = "An unexpected error occurred."
+  let stack: string | undefined
+
+  if (isRouteErrorResponse(error)) {
+    message = error.status === 404 ? "404" : "Error"
+    details =
+      error.status === 404 ? "The requested page could not be found." : error.statusText || details
+  } else if (import.meta.env.DEV && error && error instanceof Error) {
+    details = error.message
+    stack = error.stack
+  }
+
+  return (
+    <main className="container mx-auto p-4 pt-16">
+      <h1>{message}</h1>
+      <p>{details}</p>
+      {stack && (
+        <pre className="w-full overflow-x-auto p-4">
+          <code>{stack}</code>
+        </pre>
+      )}
+    </main>
+  )
 }

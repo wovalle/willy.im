@@ -32,7 +32,7 @@ import type { ResourceTypeDecl } from "~/lib/metadata"
 import type { ResourceInstance } from "~/lib/resources.server"
 import type { Context } from "@willyim/kit"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
-import { APP_PERMISSION_LABELS, APP_PERMISSIONS, type AppPermission, type AppRole } from "~/lib/permissions"
+import { APP_PERMISSIONS, type AppPermission, type AppRole } from "~/lib/permissions"
 import { fileText, parseUriList } from "~/lib/validate"
 import {
   AlertDialog,
@@ -66,9 +66,6 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
-import { day } from "~/lib/day"
-import { doorsOf } from "~/lib/my-apps.server"
-import { AppTile } from "~/components/hallway"
 import { appContext } from "~/context"
 
 export async function loader({ request, context: router, params }: Route.LoaderArgs) {
@@ -93,7 +90,6 @@ export async function loader({ request, context: router, params }: Route.LoaderA
   ])
   return {
     application,
-    door: doorsOf(application).own,
     workspaces,
     people,
     members,
@@ -140,7 +136,7 @@ const intents: Record<string, Intent> = {
   rotate: async (ctx) => ({ rotatedSecret: (await ctx.services.applications.rotate_secret()).clientSecret }),
   "update-redirects": async (ctx, form) => {
     const redirectUris = parseUriList(text(form, "redirectUris"))
-    if (redirectUris.length === 0) return { error: "Add at least one return address.", field: "redirectUris" }
+    if (redirectUris.length === 0) return { error: "Add at least one redirect URI.", field: "redirectUris" }
     return done(ctx.services.applications.update({ redirectUris }), "redirects", "redirectUris")
   },
   "update-look": async (ctx, form) =>
@@ -237,7 +233,7 @@ const intents: Record<string, Intent> = {
 export async function action({ request, context: router, params }: Route.ActionArgs) {
   const context = router.get(appContext)
   const app = await appKeyOf(context, params.clientId)
-  if (!app) return { error: "This app has no short name yet." } as ActionData
+  if (!app) return { error: "This application has no app key yet." } as ActionData
   const ctx = await consoleContext(context, request, app)
   const form = await request.formData()
   const intent = intents[String(form.get("intent"))]
@@ -282,8 +278,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Breadcrumb-as-title: the back link is the trail, the leaf is the h1. */}
-      <div className="flex items-center gap-1.5">
-        <AppTile app={loaderData.door} />
+      <div className="flex items-baseline gap-1.5">
         <Breadcrumb>
           <BreadcrumbList className="items-baseline gap-1.5 text-xl">
             <BreadcrumbItem>
@@ -291,7 +286,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                 render={<Link to="/" />}
                 className="text-muted-foreground hover:text-foreground text-xl font-semibold tracking-tight no-underline transition-colors"
               >
-                Apps
+                Applications
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="text-muted-foreground text-xl font-semibold">
@@ -308,11 +303,11 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
 
       {section === "overview" ? (
       /* OAuth configuration + app settings — the app's identity and config */
-      <section aria-label="Settings">
+      <section aria-label="OAuth configuration">
       <Card>
         <CardHeader>
-          <CardTitle>Settings</CardTitle>
-          <CardDescription>How its door looks, who can enter, and the details its developer needs.</CardDescription>
+          <CardTitle>OAuth configuration</CardTitle>
+          <CardDescription>Credentials and redirect URIs for the OIDC flow.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -329,7 +324,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             </div>
             <div className="flex flex-col gap-1.5">
               <dt className="flex items-center gap-2 text-sm leading-none font-medium select-none">
-                Short name
+                App key
               </dt>
               <dd>
                 {application.app ? (
@@ -350,11 +345,11 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                 <Input id="name" name="name" defaultValue={application.name ?? ""} required disabled={busy} />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="logo">{application.logo ? "Replace logo (SVG)" : "Logo (SVG)"}</Label>
+                <Label htmlFor="logo">Logo (SVG)</Label>
                 <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="color">Door color</Label>
+                <Label htmlFor="color">Color</Label>
                 <Input
                   id="color"
                   name="color"
@@ -379,7 +374,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           {can("app:update") ? (
           <Form method="post" className="flex flex-col gap-2 border-t pt-4">
             <input type="hidden" name="intent" value="update-redirects" />
-            <Label htmlFor="redirectUris">Return addresses (redirect URIs)</Label>
+            <Label htmlFor="redirectUris">Redirect URIs</Label>
             <textarea
               id="redirectUris"
               name="redirectUris"
@@ -389,7 +384,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               className="border-input bg-transparent placeholder:text-muted-foreground focus-visible:ring-ring/50 aria-invalid:border-destructive min-h-16 w-full rounded-md border px-3 py-2 font-mono text-xs shadow-xs focus-visible:ring-[3px] focus-visible:outline-none"
               disabled={busy}
             />
-            <p className="text-muted-foreground text-xs">Where people land after signing in. Full addresses, one per line.</p>
+            <p className="text-muted-foreground text-xs">One per line. Absolute URLs only.</p>
             {field === "redirectUris" && error ? (
               <p role="alert" className="text-destructive text-sm">
                 {error}
@@ -397,12 +392,12 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             ) : null}
             <Button type="submit" variant="outline" disabled={busy} className="self-start">
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              Save addresses
+              Save redirect URIs
             </Button>
           </Form>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <Label>Return addresses (redirect URIs)</Label>
+              <Label>Redirect URIs</Label>
               <code className="bg-muted rounded-md px-3 py-2 font-mono text-xs whitespace-pre-wrap">
                 {application.redirectUris.join("\n")}
               </code>
@@ -413,7 +408,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-col gap-2 border-t pt-4">
             <Label>Client secret</Label>
             <p className="text-muted-foreground text-xs">
-              It can't be shown again. If you replace it, nobody can sign in until the app has the new one.
+              Hashed and unrecoverable. Rotating invalidates the old secret immediately.
             </p>
             <Form method="post">
               <input type="hidden" name="intent" value="rotate" />
@@ -423,12 +418,12 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                 ) : (
                   <KeyRound className="size-4" aria-hidden="true" />
                 )}
-                Replace secret
+                Rotate secret
               </Button>
             </Form>
             {rotatedSecret ? (
               <dl role="status" className="bg-muted mt-1 rounded-md p-3 text-sm">
-                <dt className="font-medium">New secret. Copy it now, it won't be shown again.</dt>
+                <dt className="font-medium">New secret — copy it now, it won't be shown again.</dt>
                 <dd className="mt-1 font-mono text-xs break-all">client_secret: {rotatedSecret}</dd>
               </dl>
             ) : null}
@@ -438,7 +433,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           {can("app:update") ? (
           <Form method="post" className="flex flex-col gap-2 border-t pt-4">
             <input type="hidden" name="intent" value="update-app-metadata" />
-            <Label>Who can enter</Label>
+            <Label>Signup</Label>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -447,7 +442,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                 disabled={busy}
                 className="size-4"
               />
-              Anyone can join, without an invitation
+              Allow open signup (otherwise invite-only)
             </label>
             {field === "app-metadata" && error ? (
               <p role="alert" className="text-destructive text-sm">
@@ -456,14 +451,14 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             ) : null}
             <Button type="submit" variant="outline" disabled={busy} className="self-start">
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              Save who can enter
+              Save app settings
             </Button>
           </Form>
           ) : (
             <div className="flex flex-col gap-1.5 border-t pt-4">
-              <Label>Who can enter</Label>
+              <Label>Signup</Label>
               <p className="text-muted-foreground text-sm">
-                {application.allowSignup ? "Anyone can join." : "By invitation."}
+                {application.allowSignup ? "Open signup is allowed." : "Invite-only."}
               </p>
             </div>
           )}
@@ -478,7 +473,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
       <Card>
         <CardHeader>
           <CardTitle>Workspaces</CardTitle>
-          <CardDescription>Separate spaces inside this app, each with its own people.</CardDescription>
+          <CardDescription>Tenants of this application.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {can("workspace:create") ? (
@@ -490,7 +485,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               <Input id="ws-name" name="name" placeholder="Acme Corp" required disabled={busy} />
             </div>
             <div className="flex flex-1 flex-col gap-1.5">
-              <Label htmlFor="ws-slug">Short name (slug)</Label>
+              <Label htmlFor="ws-slug">Slug</Label>
               <Input id="ws-slug" name="slug" placeholder="acme" required disabled={busy} />
             </div>
             <Button type="submit" disabled={busy || !application.app}>
@@ -516,7 +511,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
-                  <TableHead>Short name</TableHead>
+                  <TableHead>Slug</TableHead>
                   <TableHead>Created</TableHead>
                 </TableRow>
               </TableHeader>
@@ -526,7 +521,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                     <TableCell className="font-medium">{w.name}</TableCell>
                     <TableCell className="text-muted-foreground">{w.slug}</TableCell>
                     <TableCell className="text-muted-foreground text-xs">
-                      {day(w.createdAt)}
+                      {new Date(w.createdAt as unknown as string).toLocaleDateString()}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -548,8 +543,8 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             Members
           </CardTitle>
           <CardDescription>
-            Admins can do everything. Members can do only what you tick. Someone Guachi already knows
-            is added right away; anyone else gets an invitation by email.
+            Admins hold every permission; members hold a granted subset. Existing users are added
+            immediately; new emails get an invitation.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -623,7 +618,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                     <TableRow key={inv.id}>
                       <TableCell>{inv.email}</TableCell>
                       <TableCell>
-                        <Badge variant={inv.role === "admin" ? "outline" : "secondary"}>
+                        <Badge variant={inv.role === "admin" ? "default" : "secondary"}>
                           {inv.role}
                         </Badge>
                       </TableCell>
@@ -631,10 +626,10 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                         {inv.role === "admin" ? "all" : (inv.permissions ?? []).join(", ") || "—"}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-xs">
-                        {day(inv.expiresAt)}
+                        {new Date(inv.expiresAt as unknown as string).toLocaleDateString()}
                       </TableCell>
                       {can("member:invite") ? (
-                      <TableCell className="text-right whitespace-nowrap [&_button]:align-middle">
+                      <TableCell className="text-right whitespace-nowrap">
                         <Form method="post" className="inline">
                           <input type="hidden" name="intent" value="resend-invite" />
                           <input type="hidden" name="invitationId" value={inv.id} />
@@ -678,8 +673,9 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             API keys
           </CardTitle>
           <CardDescription>
-            They let a program manage this app here, with the permissions you pick. It sends the key as{" "}
-            <code className="font-mono text-xs">Authorization: Bearer &lt;key&gt;</code>.
+            Scoped management-API credentials, bound to this app. The token is shown once at
+            creation. Authenticate with{" "}
+            <code className="font-mono text-xs">Authorization: Bearer &lt;token&gt;</code>.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -694,7 +690,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
           {createdApiKey ? (
             <dl role="status" className="bg-muted rounded-md p-3 text-sm">
               <dt className="font-medium">
-                Key "{createdApiKey.name}" created. Copy it now, it won't be shown again.
+                Key “{createdApiKey.name}” created — copy it now, it won't be shown again.
               </dt>
               <dd className="mt-1 font-mono text-xs break-all">{createdApiKey.token}</dd>
             </dl>
@@ -748,11 +744,11 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             <Users className="text-muted-foreground size-4" aria-hidden="true" />
             People in workspaces
           </CardTitle>
-          <CardDescription>Everyone who belongs to a workspace of this app.</CardDescription>
+          <CardDescription>Derived from workspace membership.</CardDescription>
         </CardHeader>
         <CardContent>
           {people.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Nobody is in a workspace yet.</p>
+            <p className="text-muted-foreground text-sm">No members yet.</p>
           ) : (
             <Table>
               <TableHeader>
@@ -789,7 +785,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             <ScrollText className="text-muted-foreground size-4" aria-hidden="true" />
             Recent activity
           </CardTitle>
-          <CardDescription>Changes to members, keys and workspaces, and who made them.</CardDescription>
+          <CardDescription>Member, key and workspace writes, with actor.</CardDescription>
         </CardHeader>
         <CardContent>
           {audit.length === 0 ? (
@@ -799,9 +795,9 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead>When</TableHead>
-                  <TableHead>Change</TableHead>
-                  <TableHead>On</TableHead>
-                  <TableHead>By</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>Entity</TableHead>
+                  <TableHead>Actor</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -832,20 +828,20 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
 
       {section === "overview" && can("app:delete") ? (
       /* Danger zone */
-      <section aria-label="Delete">
+      <section aria-label="Danger zone">
       <Card className="border-destructive/40">
         <CardHeader>
-          <CardTitle className="text-destructive">Delete this app</CardTitle>
-          <CardDescription>Nobody will be able to sign in to it through Guachi.</CardDescription>
+          <CardTitle className="text-destructive">Danger zone</CardTitle>
+          <CardDescription>Deleting an application immediately breaks its sign-in.</CardDescription>
         </CardHeader>
         <CardContent>
           <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <AlertDialogTrigger render={<Button variant="destructive">Delete from Guachi</Button>} />
+            <AlertDialogTrigger render={<Button variant="destructive">Delete application</Button>} />
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete {clientDisplayName(application)}?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Nobody will be able to sign in to it, starting now. The app and its data aren't touched.
+                  This permanently removes the OAuth client. Any app using it will fail to sign in.
                   This can't be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -869,7 +865,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       {section === "access" ? (
-        <section aria-label="Permissions">
+        <section aria-label="Product permissions">
         <PermissionsCatalog
           catalog={catalog}
           resourceTypes={application.resourceTypes}
@@ -887,11 +883,11 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
 }
 
 const SECTIONS = [
-  { id: "overview", label: "Settings" },
+  { id: "overview", label: "Overview" },
   { id: "members", label: "Members" },
-  { id: "access", label: "Permissions" },
+  { id: "access", label: "Access" },
   { id: "workspaces", label: "Workspaces" },
-  { id: "keys", label: "API keys" },
+  { id: "keys", label: "Keys" },
   { id: "activity", label: "Activity" },
 ] as const
 
@@ -982,11 +978,12 @@ function PermissionsCatalog({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ShieldCheck className="text-muted-foreground size-4" aria-hidden="true" />
-          This app's own permissions
+          Product permissions
         </CardTitle>
         <CardDescription>
-          What someone can be allowed to do in this app. You give them out in Members, and the app
-          gets them in the <code className="font-mono text-xs">https://willy.im/permissions</code> claim.
+          The permission vocabulary this app declares. Grants ship in the id_token's{" "}
+          <code className="font-mono text-xs">https://willy.im/permissions</code> claim; assign
+          them in Members.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -1017,7 +1014,7 @@ function PermissionsCatalog({
         ) : null}
         {!hasApp ? (
           <p className="text-muted-foreground text-sm">
-            This app has no short name yet, so it can't have permissions.
+            This application has no app key yet, so it can't declare permissions.
           </p>
         ) : null}
         {addError ? (
@@ -1028,11 +1025,11 @@ function PermissionsCatalog({
 
         {catalog.length === 0 ? (
           <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
-            No permissions yet.
+            No permissions declared yet.
             {canEdit ? (
               <>
                 {" "}
-                Add one above, like <code className="font-mono text-xs">posts:read</code>.
+                Add one above — e.g. <code className="font-mono text-xs">posts:read</code>.
               </>
             ) : null}
           </p>
@@ -1044,7 +1041,7 @@ function PermissionsCatalog({
                 <li key={p} className="flex items-center gap-3 px-3 py-2">
                   <code className="font-mono text-xs">{p}</code>
                   <Badge variant="secondary">
-                    {holders} {holders === 1 ? "person" : "people"}
+                    {holders} {holders === 1 ? "holder" : "holders"}
                   </Badge>
                   <div className="ml-auto">
                     {!canEdit ? null : holders > 0 ? (
@@ -1064,10 +1061,11 @@ function PermissionsCatalog({
                         />
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Remove "{p}"?</AlertDialogTitle>
+                            <AlertDialogTitle>Remove “{p}”?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              {holders} {holders === 1 ? "person has" : "people have"} this permission, and will lose
-                              it. You can add it again later.
+                              {holders} {holders === 1 ? "principal currently holds" : "principals currently hold"}{" "}
+                              this permission. Removing it from the catalog stops it being emitted in
+                              the permissions claim for everyone. You can re-add it later.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -1127,7 +1125,7 @@ function PermissionsCatalog({
                       <span className="text-sm font-medium">{t.label}</span>
                       <code className="text-muted-foreground font-mono text-xs">{t.type}</code>
                       <Badge variant="secondary" className="ml-auto">
-                        {holders} {holders === 1 ? "person" : "people"}
+                        {holders} {holders === 1 ? "holder" : "holders"}
                       </Badge>
                     </div>
                     <span className="text-muted-foreground truncate font-mono text-xs">
@@ -1180,21 +1178,18 @@ const selectClass =
 function PermissionPicker({
   name,
   options,
-  labels,
   selected,
   disabled,
 }: {
   name: string
   options: readonly string[]
-  /** What each one means, when it is one of ours; an app's own are only names. */
-  labels?: Record<string, string>
   selected: string[]
   disabled?: boolean
 }) {
   if (options.length === 0)
-    return <p className="text-muted-foreground text-xs">This app has no permissions of its own yet. Add them in Permissions.</p>
+    return <p className="text-muted-foreground text-xs">No permissions declared.</p>
   return (
-    <fieldset className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+    <fieldset className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
       {options.map((p) => (
         <label key={p} className="flex items-center gap-2 text-xs">
           <input
@@ -1205,14 +1200,7 @@ function PermissionPicker({
             disabled={disabled}
             className="size-3.5"
           />
-          {labels?.[p] ? (
-            <span>
-              {labels[p]}{" "}
-              <span className="text-muted-foreground font-mono">{p}</span>
-            </span>
-          ) : (
-            <span className="font-mono">{p}</span>
-          )}
+          <span className="font-mono">{p}</span>
         </label>
       ))}
     </fieldset>
@@ -1410,15 +1398,23 @@ function InviteMemberForm({
             <option value="admin">admin</option>
           </select>
         </div>
+        <Button type="submit" disabled={busy}>
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Plus className="size-4" aria-hidden="true" />
+          )}
+          Invite
+        </Button>
       </div>
       {role === "member" ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label className="text-muted-foreground text-xs">What they can manage in Guachi</Label>
-            <PermissionPicker name="permissions" options={APP_PERMISSIONS} labels={APP_PERMISSION_LABELS} selected={[]} disabled={busy} />
+            <Label className="text-muted-foreground text-xs">IdP management permissions</Label>
+            <PermissionPicker name="permissions" options={APP_PERMISSIONS} selected={[]} disabled={busy} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label className="text-muted-foreground text-xs">What they can do in the app</Label>
+            <Label className="text-muted-foreground text-xs">Product permissions</Label>
             <PermissionPicker name="productPermissions" options={catalog} selected={[]} disabled={busy} />
           </div>
           {resourceTypes.map((t) => (
@@ -1441,14 +1437,6 @@ function InviteMemberForm({
           {error}
         </p>
       ) : null}
-      <Button type="submit" className="self-start" disabled={busy}>
-        {busy ? (
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <Plus className="size-4" aria-hidden="true" />
-        )}
-        Add member
-      </Button>
     </Form>
   )
 }
@@ -1514,16 +1502,16 @@ function MemberRow({
             {role === "member" ? (
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-muted-foreground text-xs">What they can manage in Guachi</Label>
+                  <Label className="text-muted-foreground text-xs">IdP management permissions</Label>
                   <PermissionPicker
                     name="permissions"
-                    options={APP_PERMISSIONS} labels={APP_PERMISSION_LABELS}
+                    options={APP_PERMISSIONS}
                     selected={member.permissions ?? []}
                     disabled={busy}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-muted-foreground text-xs">What they can do in the app</Label>
+                  <Label className="text-muted-foreground text-xs">Product permissions</Label>
                   <PermissionPicker
                     name="productPermissions"
                     options={catalog}
@@ -1573,13 +1561,13 @@ function MemberRow({
     <TableRow>
       <TableCell>{member.email}</TableCell>
       <TableCell>
-        <Badge variant={member.role === "admin" ? "outline" : "secondary"}>{member.role}</Badge>
+        <Badge variant={member.role === "admin" ? "default" : "secondary"}>{member.role}</Badge>
       </TableCell>
       <TableCell className="text-muted-foreground text-xs">
         {member.role === "admin" ? "all" : (member.permissions ?? []).join(", ") || "—"}
       </TableCell>
       {canManage || canImpersonate ? (
-      <TableCell className="text-right whitespace-nowrap [&_button]:align-middle">
+      <TableCell className="text-right whitespace-nowrap">
         {canManage ? (
           <Button
             type="button"
@@ -1602,8 +1590,8 @@ function MemberRow({
             }
           >
             <UserCog className="size-3.5" aria-hidden="true" />
-            Act as them
-            <span className="sr-only"> ({member.email})</span>
+            Impersonate
+            <span className="sr-only"> {member.email} (superadmin only)</span>
           </Button>
         ) : null}
         {canManage ? (
@@ -1680,12 +1668,20 @@ function CreateApiKeyForm({
             <option value="365">1 year</option>
           </select>
         </div>
+        <Button type="submit" disabled={busy || disabled}>
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Plus className="size-4" aria-hidden="true" />
+          )}
+          Create key
+        </Button>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label className="text-muted-foreground text-xs">What this key can do in Guachi</Label>
+        <Label className="text-muted-foreground text-xs">Permissions</Label>
         <PermissionPicker
           name="permissions"
-          options={APP_PERMISSIONS} labels={APP_PERMISSION_LABELS}
+          options={APP_PERMISSIONS}
           selected={[]}
           disabled={busy || disabled}
         />
@@ -1695,14 +1691,6 @@ function CreateApiKeyForm({
           {error}
         </p>
       ) : null}
-      <Button type="submit" className="self-start" disabled={busy || disabled}>
-        {busy ? (
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <Plus className="size-4" aria-hidden="true" />
-        )}
-        Create key
-      </Button>
     </Form>
   )
 }
@@ -1735,7 +1723,7 @@ function ApiKeyRow({
 }) {
   const submit = useSubmit()
   const fmtDate = (d: string | Date | null) =>
-    d ? day(d) : "—"
+    d ? new Date(d as string).toLocaleDateString() : "—"
   return (
     <TableRow>
       <TableCell className="font-medium">{apiKey.name}</TableCell>
@@ -1750,7 +1738,7 @@ function ApiKeyRow({
       </TableCell>
       <TableCell className="text-muted-foreground text-xs">{fmtDate(apiKey.lastUsedAt)}</TableCell>
       {canRevoke ? (
-      <TableCell className="text-right whitespace-nowrap [&_button]:align-middle">
+      <TableCell className="text-right whitespace-nowrap">
         {apiKey.status === "revoked" ? (
           <span className="text-muted-foreground text-xs">—</span>
         ) : (

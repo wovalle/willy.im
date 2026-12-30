@@ -4,7 +4,6 @@ import { redirect } from "react-router"
 import type { AppContext } from "../context"
 import { app, depsOf } from "../kit.server"
 import { principalFrom } from "./caller.server"
-import { langOf, type Lang } from "./lang"
 
 /**
  * A method's refusal as a console form shows it: `{ error, field }`. kit's
@@ -30,10 +29,6 @@ export async function attempt<T>(
     return { error: error ?? (text || "Something went wrong."), ...(field ? { field } : {}) }
   }
 }
-
-/** The language of the console's pages that everyone gets: an admin's are in English, like the rest of theirs. */
-export const consoleLang = (caller: { isSuperadmin: boolean }, request: Request): Lang =>
-  caller.isSuperadmin ? "en" : langOf(request)
 
 /** Did `attempt` come back with a refusal? */
 export const refused = (value: unknown): value is { error: string; field?: string } =>

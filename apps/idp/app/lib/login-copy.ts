@@ -1,34 +1,32 @@
-import { BRAND } from "./brand"
 import type { Lang } from "./lang"
 
 /** What a failed sign-in left us to explain: Better Auth's error, or a callback's `?error=`. */
 export type SignInError = { code?: string; error?: string; status?: number; statusText?: string }
 
 /** How a person is spoken to: by their first name. */
-export const first = (name: string | null) => name?.trim().split(/\s+/)[0] || null
+const first = (name: string | null) => name?.trim().split(/\s+/)[0] || null
 
 // The guard's lines, in the first person, are the headings.
 const en = {
   title: "Enter",
   hold: (app: string | null) =>
     app
-      ? `Hold on, I'm ${BRAND}. Before you go into ${app}, I need to know who you are.`
-      : `Hi, I'm ${BRAND}. Tell me who you are, and I'll show you your apps.`,
+      ? `Hold on. Before you go into ${app}, I need to know who you are.`
+      : "Who are you? I'll check, then show you which apps you can enter.",
   holdInviteOnly: (app: string) => `${app} is invite-only. Which email were you invited with?`,
   holdInvited: (app: string, by: string | null) =>
     `${by ? `${by} invited you` : "You're invited"} to ${app}, so you're on the list. I just need to check it's you.`,
   notOnList: (app: string | null) =>
     `That email isn't on ${app ? `${app}'s` : "the"} list. Use the one you were invited with, or ask to have this one invited.`,
-  firstTime: "First time? It's the same steps.",
+  firstTime: "First time? This is the way in too.",
   google: "Continue with Google",
   or: "or",
   email: "Your email",
   emailPlaceholder: "ana@example.com",
   sendCode: "Email me a code",
-  passkey: "Use my fingerprint, face or PIN",
+  passkey: "I already use fingerprint, face or PIN",
   codeSent: (email: string) => `I sent a code to ${email}. What is it?`,
   code: "6-digit code",
-  confirmCode: "Confirm code",
   enter: (app: string | null) => (app ? `Enter ${app}` : "Enter"),
   resend: "Send another code",
   resent: "Another code is on its way.",
@@ -49,7 +47,6 @@ const en = {
   linkFailed: "This link didn't let you in.",
   linkSpent: "The link expired or was already used.",
   signInAgain: "Try again",
-  newCode: "Get a new code",
   back: (host: string) => `You'll go back to ${host}`,
 
   consentTitle: "Enter",
@@ -58,11 +55,11 @@ const en = {
     const hello = known ? `Hi${who ? `, ${who}` : ""}. I know you already.` : `All set${who ? `, ${who}` : ""}.`
     return `${hello} ${shares ? `${app} will know this about you.` : `${app} will only know it's you.`} Shall I open?`
   },
-  sameEmail: "Next time, use this same email, here and in the other apps I look after.",
+  sameEmail: "Next time, come with this same email. It also opens the other apps I look after.",
   shareName: "Your name",
   shareEmail: "Your email",
   sharePicture: "Your picture",
-  fromAccount: "The one below",
+  fromAccount: "The one you have",
   cancel: "Cancel",
   changeAccount: (name: string | null) => (first(name) ? `I'm not ${first(name)}` : "That's not me"),
   connectHeading: (client: string, app: string) => `${client} wants to connect to ${app}`,
@@ -77,8 +74,8 @@ const en = {
   consentExpired: (app: string) => `This request expired. Go back to ${app} and start again.`,
 
   nameTitle: "Your name",
-  nameHeading: "Thanks, now I know it's you. What's your name?",
-  renameHeading: "What name should people see in your apps?",
+  nameHeading: "It's you, thanks. What's your name?",
+  renameHeading: "What should I call you?",
   nameIntro: (app: string | null) =>
     `This is how you'll appear in ${app ? `${app} and the other apps` : "the apps"} you enter with this email.`,
   nameSave: "Continue",
@@ -89,55 +86,18 @@ const en = {
   inviteTitle: "Invitation",
   inviteExpired: "Your invitation expired. Ask whoever invited you to send another one.",
   inviteInvalid:
-    "This invitation no longer works. It was already used, or there's a newer one in your email.",
+    "This invitation doesn't work. It was already used, or a newer one replaced it. If you used it before, just enter.",
 
   appsTitle: "Your apps",
-  appsHeading: (name: string | null) => `Hi${first(name) ? `, ${first(name)}` : ""}. These are your apps. Which one do I open?`,
-  appsNone: (name: string | null, email: string) =>
-    `Hi${first(name) ? `, ${first(name)}` : ""}. You have no apps yet. Go to the one you want, or ask to be invited as ${email}.`,
-  addPasskey: "Set up fingerprint, face or PIN",
+  appsHeading: (name: string | null) => `Hi${first(name) ? `, ${first(name)}` : ""}. Where are you headed?`,
+  appsNone: (name: string | null) =>
+    `Hi${first(name) ? `, ${first(name)}` : ""}. You're not on any app's list yet. Ask to be invited with this email.`,
+  addPasskey: "Skip the code next time",
   passkeyAdded: "Done. Next time, use your fingerprint, face or PIN.",
   passkeyFailed: "We couldn't save it. Try again.",
+  rename: "Change your name",
   account: "Your account",
   signOut: "Sign out",
-
-  accountTitle: "Your account",
-  accountName: "Your name",
-  accountNameHint: "The name people see in the apps you enter.",
-  save: "Save",
-  passkeysTitle: "Fingerprint, face or PIN",
-  passkeysHint: "Enter without waiting for a code. Your device may call it a passkey.",
-  passkeyName: "Name of this device",
-  passkeyNamePlaceholder: "For example, my phone",
-  passkeyUnnamed: "No name",
-  passkeyNew: "Set it up",
-  passkeyRemove: (name: string) => `Remove ${name}`,
-  googleHint: "Enter with your Google account, without waiting for a code.",
-  googleConnected: "Connected",
-  googleConnect: "Connect Google",
-  googleTaken: "That Google account belongs to someone else here. Pick another one.",
-  googleUnverified: "Google hasn't confirmed the email of that account. Confirm it with Google, then try again.",
-  googleFailed: "Google didn't finish connecting. Try again.",
-
-  discordTitle: "Connect Discord",
-  discordAsk: "Do you write to an app from Discord? Connect your Discord account, so the app knows it's you.",
-  discordDone: "Your Discord is connected. The apps you write to there know it's you.",
-  discordAccount: "Your account here",
-  discordId: "Your Discord ID",
-  notNow: "Not now",
-  discordNoAnswer: "If an app still doesn't answer you there, ask whoever invited you to it.",
-  discordOff: "Discord can't be connected right now.",
-  discordUnverified:
-    "Discord hasn't confirmed the email of that account. Confirm it in Discord (User Settings, My Account), then try again.",
-  discordTaken: "That Discord account is already connected to someone else here. Ask whoever invited you to fix it.",
-  discordFailed: "Discord didn't finish connecting. Try again.",
-
-  notFoundTitle: "Page not found",
-  notFound: "I can't find that page. Check the address, or let me take you to your apps.",
-  toApps: "Go to your apps",
-  brokenTitle: "Something went wrong",
-  broken: "Something went wrong on my side, not yours. Try again in a minute.",
-  skip: "Skip to content",
 }
 
 export type LoginCopy = typeof en
@@ -146,23 +106,22 @@ const es: LoginCopy = {
   title: "Entrar",
   hold: (app) =>
     app
-      ? `Un momento, soy el ${BRAND}. Antes de entrar a ${app}, necesito saber quién eres.`
-      : `Hola, soy el ${BRAND}. Dime quién eres y te enseño tus apps.`,
+      ? `Un momento. Antes de entrar a ${app}, necesito saber quién eres.`
+      : "¿Quién eres? Lo confirmo y te digo a qué apps puedes entrar.",
   holdInviteOnly: (app) => `A ${app} se entra con invitación. ¿Con qué correo te invitaron?`,
   holdInvited: (app, by) =>
-    `${by ? `${by} te invitó` : "Te invitaron"} a ${app}, así que estás en la lista. Solo me falta confirmar que eres tú.`,
+    `${by ? `${by} te invitó` : "Te invitaron"} a ${app}, así que estás en la lista. Solo confirmo que eres tú.`,
   notOnList: (app) =>
     `Ese correo no está en la lista${app ? ` de ${app}` : ""}. Usa el correo donde te invitaron, o pide que inviten este.`,
-  firstTime: "¿Primera vez? Son los mismos pasos.",
+  firstTime: "¿Primera vez? También es por aquí.",
   google: "Continuar con Google",
   or: "o",
   email: "Tu correo",
   emailPlaceholder: "ana@ejemplo.com",
   sendCode: "Enviarme un código",
-  passkey: "Usar mi huella, rostro o PIN",
+  passkey: "Ya uso huella, rostro o PIN",
   codeSent: (email) => `Te mandé un código a ${email}. ¿Cuál es?`,
   code: "Código de 6 dígitos",
-  confirmCode: "Confirmar código",
   enter: (app) => (app ? `Entrar a ${app}` : "Entrar"),
   resend: "Enviar otro código",
   resent: "Va otro código en camino.",
@@ -183,7 +142,6 @@ const es: LoginCopy = {
   linkFailed: "Con este enlace no pudiste entrar.",
   linkSpent: "El enlace venció o ya se usó.",
   signInAgain: "Prueba otra vez",
-  newCode: "Pedir otro código",
   back: (host) => `Vuelves a ${host}`,
 
   consentTitle: "Entrar",
@@ -192,11 +150,11 @@ const es: LoginCopy = {
     const hello = known ? `Hola${who ? `, ${who}` : ""}. Ya te conozco.` : `Listo${who ? `, ${who}` : ""}.`
     return `${hello} ${shares ? `${app} va a saber esto de ti.` : `${app} solo va a saber que eres tú.`} ¿Te abro?`
   },
-  sameEmail: "La próxima vez usa este mismo correo, aquí y en las otras apps que cuido.",
+  sameEmail: "La próxima vez, ven con este mismo correo. También abre las otras apps que cuido.",
   shareName: "Tu nombre",
   shareEmail: "Tu correo",
   sharePicture: "Tu foto",
-  fromAccount: "La que ves abajo",
+  fromAccount: "La que ya tienes",
   cancel: "Cancelar",
   changeAccount: (name) => (first(name) ? `No soy ${first(name)}` : "No soy yo"),
   connectHeading: (client, app) => `${client} quiere conectarse a ${app}`,
@@ -211,8 +169,8 @@ const es: LoginCopy = {
   consentExpired: (app) => `Esta solicitud venció. Vuelve a ${app} y empieza otra vez.`,
 
   nameTitle: "Tu nombre",
-  nameHeading: "Gracias, ya sé que eres tú. ¿Cómo te llamas?",
-  renameHeading: "¿Qué nombre quieres que vean en tus apps?",
+  nameHeading: "Eres tú, gracias. ¿Cómo te llamas?",
+  renameHeading: "¿Cómo te digo?",
   nameIntro: (app) =>
     `Así vas a aparecer en ${app ? `${app} y en las otras apps` : "las apps"} donde entres con este correo.`,
   nameSave: "Continuar",
@@ -221,55 +179,18 @@ const es: LoginCopy = {
 
   inviteTitle: "Invitación",
   inviteExpired: "Tu invitación venció. Pídele otra a quien te invitó.",
-  inviteInvalid: "Esta invitación ya no funciona. Ya se usó, o tienes una más nueva en tu correo.",
+  inviteInvalid: "Esta invitación no funciona. Ya se usó, o hay una más nueva. Si ya la habías usado, solo entra.",
 
   appsTitle: "Tus apps",
-  appsHeading: (name) => `Hola${first(name) ? `, ${first(name)}` : ""}. Estas son tus apps. ¿Cuál te abro?`,
-  appsNone: (name, email) =>
-    `Hola${first(name) ? `, ${first(name)}` : ""}. Todavía no tienes apps. Ve a la que buscas, o pide que inviten a ${email}.`,
-  addPasskey: "Activar huella, rostro o PIN",
+  appsHeading: (name) => `Hola${first(name) ? `, ${first(name)}` : ""}. ¿A dónde vas?`,
+  appsNone: (name) =>
+    `Hola${first(name) ? `, ${first(name)}` : ""}. Todavía no estás en la lista de ninguna app. Pide que te inviten con este correo.`,
+  addPasskey: "Entrar sin código la próxima vez",
   passkeyAdded: "Listo. La próxima vez, usa tu huella, rostro o PIN.",
   passkeyFailed: "No pudimos guardarlo. Prueba otra vez.",
+  rename: "Cambiar tu nombre",
   account: "Tu cuenta",
   signOut: "Cerrar sesión",
-
-  accountTitle: "Tu cuenta",
-  accountName: "Tu nombre",
-  accountNameHint: "El nombre que ven los demás en las apps donde entras.",
-  save: "Guardar",
-  passkeysTitle: "Huella, rostro o PIN",
-  passkeysHint: "Entra sin esperar un código. Tu dispositivo puede llamarlo llave de acceso o passkey.",
-  passkeyName: "Nombre de este dispositivo",
-  passkeyNamePlaceholder: "Por ejemplo, mi teléfono",
-  passkeyUnnamed: "Sin nombre",
-  passkeyNew: "Activar",
-  passkeyRemove: (name) => `Quitar ${name}`,
-  googleHint: "Entra con tu cuenta de Google, sin esperar un código.",
-  googleConnected: "Conectado",
-  googleConnect: "Conectar Google",
-  googleTaken: "Esa cuenta de Google ya es de otra persona aquí. Elige otra.",
-  googleUnverified: "Google no ha confirmado el correo de esa cuenta. Confírmalo en Google y prueba otra vez.",
-  googleFailed: "Google no terminó de conectar. Prueba otra vez.",
-
-  discordTitle: "Conectar Discord",
-  discordAsk: "¿Le escribes a alguna app desde Discord? Conecta tu cuenta de Discord para que la app sepa que eres tú.",
-  discordDone: "Tu Discord está conectado. Las apps a las que escribes ahí saben que eres tú.",
-  discordAccount: "Tu cuenta aquí",
-  discordId: "Tu ID de Discord",
-  notNow: "Ahora no",
-  discordNoAnswer: "Si una app todavía no te responde ahí, habla con quien te invitó.",
-  discordOff: "Ahora mismo no se puede conectar Discord.",
-  discordUnverified:
-    "Discord no ha confirmado el correo de esa cuenta. Confírmalo en Discord (Ajustes de usuario, Mi cuenta) y prueba otra vez.",
-  discordTaken: "Esa cuenta de Discord ya está conectada a otra persona aquí. Pídele a quien te invitó que lo arregle.",
-  discordFailed: "Discord no terminó de conectar. Prueba otra vez.",
-
-  notFoundTitle: "Página no encontrada",
-  notFound: "No encuentro esa página. Revisa la dirección, o te llevo a tus apps.",
-  toApps: "Ir a tus apps",
-  brokenTitle: "Algo salió mal",
-  broken: "Algo salió mal de mi lado, no del tuyo. Prueba otra vez en un minuto.",
-  skip: "Ir al contenido",
 }
 
 export const loginCopy: Record<Lang, LoginCopy> = { en, es }

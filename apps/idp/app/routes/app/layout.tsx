@@ -2,11 +2,9 @@ import { Form, Link, Outlet, useLocation } from "react-router"
 import { UserCog } from "lucide-react"
 
 import type { Route } from "./+types/layout"
-import { consoleContext, consoleLang } from "~/lib/console.server"
-import { loginCopy } from "~/lib/login-copy"
+import { consoleContext } from "~/lib/console.server"
 import { GuachiMark } from "~/components/guachi-mark"
 import { Avatar } from "~/components/avatar"
-import { LanguageSwitch } from "~/components/language-switch"
 import { BRAND } from "~/lib/brand"
 import { cn } from "~/lib/utils"
 import { appContext } from "~/context"
@@ -23,27 +21,25 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
     name: session?.user.name ?? null,
     image: session?.user.image ?? null,
     isAdmin: ctx.caller.isSuperadmin,
-    lang: consoleLang(ctx.caller, request),
     // Set on impersonation sessions (Better Auth admin plugin).
     impersonating: !!session?.session.impersonatedBy,
   }
 }
 
 export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
-  const { email, userId, name, image, isAdmin, lang, impersonating } = loaderData
-  const t = loginCopy[lang]
+  const { email, userId, name, image, isAdmin, impersonating } = loaderData
   const { pathname } = useLocation()
 
   const links = isAdmin
     ? [
-        { to: "/", label: "Apps", active: pathname === "/" || pathname.startsWith("/apps") },
-        { to: "/users", label: "People", active: pathname.startsWith("/users") },
+        { to: "/", label: "Applications", active: pathname === "/" || pathname.startsWith("/apps") },
+        { to: "/users", label: "Users", active: pathname.startsWith("/users") },
       ]
-    : [{ to: "/apps", label: t.appsTitle, active: false }]
+    : []
   const accountActive = pathname.startsWith("/account")
 
   return (
-    <div lang={lang} className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 p-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 p-6">
       {impersonating ? (
         <div
           role="status"
@@ -51,16 +47,14 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
         >
           <span className="flex items-center gap-2">
             <UserCog className="size-4" />
-            <span>
-              You're acting as <span className="font-medium">{email}</span>. Everything you do is done as them.
-            </span>
+            Impersonating <span className="font-medium">{email}</span> — actions run as this user.
           </span>
           <Form method="post" action="/impersonation/stop">
             <button
               type="submit"
               className="rounded-md border border-amber-500/50 px-2 py-1 text-xs font-medium hover:bg-amber-500/20"
             >
-              Stop acting as them
+              Stop impersonating
             </button>
           </Form>
         </div>
@@ -68,7 +62,7 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
       <header className="flex items-center justify-between gap-4 border-b pb-4">
         <nav className="flex shrink-0 items-center gap-5" aria-label="Primary">
           <Link to="/" className="mr-1 flex items-center gap-2 no-underline">
-            <GuachiMark className="text-primary size-7" />
+            <GuachiMark className="text-primary size-6" />
             <span className="font-semibold">{BRAND}</span>
           </Link>
           {links.map((t) => (
@@ -87,6 +81,7 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
         </nav>
         <Link
           to="/account"
+          aria-label="Account settings"
           aria-current={accountActive ? "page" : undefined}
           className={cn(
             "flex min-w-0 items-center gap-2 text-sm no-underline transition-colors",
@@ -97,18 +92,12 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
           {/* The name is who you are; the email is only the fallback for an
               account that hasn't set one. */}
           <span className="truncate">{name || email}</span>
-          <span className="sr-only">, {t.accountTitle}</span>
         </Link>
       </header>
 
       <main id="main">
         <Outlet />
       </main>
-      {isAdmin ? null : (
-        <footer className="mt-auto flex justify-center">
-          <LanguageSwitch lang={lang} />
-        </footer>
-      )}
     </div>
   )
 }
