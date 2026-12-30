@@ -66,6 +66,8 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
+import { doorsOf } from "~/lib/my-apps.server"
+import { AppTile } from "~/components/hallway"
 import { appContext } from "~/context"
 
 export async function loader({ request, context: router, params }: Route.LoaderArgs) {
@@ -90,6 +92,7 @@ export async function loader({ request, context: router, params }: Route.LoaderA
   ])
   return {
     application,
+    door: doorsOf(application).own,
     workspaces,
     people,
     members,
@@ -278,7 +281,8 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Breadcrumb-as-title: the back link is the trail, the leaf is the h1. */}
-      <div className="flex items-baseline gap-1.5">
+      <div className="flex items-center gap-1.5">
+        <AppTile app={loaderData.door} />
         <Breadcrumb>
           <BreadcrumbList className="items-baseline gap-1.5 text-xl">
             <BreadcrumbItem>
@@ -618,7 +622,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                     <TableRow key={inv.id}>
                       <TableCell>{inv.email}</TableCell>
                       <TableCell>
-                        <Badge variant={inv.role === "admin" ? "default" : "secondary"}>
+                        <Badge variant={inv.role === "admin" ? "outline" : "secondary"}>
                           {inv.role}
                         </Badge>
                       </TableCell>
@@ -1185,7 +1189,7 @@ function PermissionPicker({
   if (options.length === 0)
     return <p className="text-muted-foreground text-xs">This app has no permissions yet.</p>
   return (
-    <fieldset className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+    <fieldset className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
       {options.map((p) => (
         <label key={p} className="flex items-center gap-2 text-xs">
           <input
@@ -1196,7 +1200,14 @@ function PermissionPicker({
             disabled={disabled}
             className="size-3.5"
           />
-          <span className="font-mono">{p}</span>
+          {APP_PERMISSION_LABELS[p as AppPermission] ? (
+            <span>
+              {APP_PERMISSION_LABELS[p as AppPermission]}{" "}
+              <span className="text-muted-foreground font-mono">{p}</span>
+            </span>
+          ) : (
+            <span className="font-mono">{p}</span>
+          )}
         </label>
       ))}
     </fieldset>
@@ -1557,7 +1568,7 @@ function MemberRow({
     <TableRow>
       <TableCell>{member.email}</TableCell>
       <TableCell>
-        <Badge variant={member.role === "admin" ? "default" : "secondary"}>{member.role}</Badge>
+        <Badge variant={member.role === "admin" ? "outline" : "secondary"}>{member.role}</Badge>
       </TableCell>
       <TableCell className="text-muted-foreground text-xs">
         {member.role === "admin" ? "all" : (member.permissions ?? []).join(", ") || "—"}

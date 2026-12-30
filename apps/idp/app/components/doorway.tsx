@@ -41,7 +41,7 @@ export function Doorway(props: {
 }
 
 /** What the guard says: the page's heading. A new line pops in. */
-export function Says({ refuses, children }: { refuses?: boolean; children: string }) {
+export function Says({ refuses, className, children }: { refuses?: boolean; className?: string; children: string }) {
   return (
     <div
       key={children}
@@ -50,6 +50,7 @@ export function Says({ refuses, children }: { refuses?: boolean; children: strin
         "says relative rounded-2xl px-4 py-3.5 text-neutral-950",
         "before:absolute before:-top-2 before:left-[4.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
         refuses ? "bg-red-200" : "bg-neutral-50",
+        className,
       )}
     >
       <h1 className="relative text-lg leading-snug font-medium break-words">{children}</h1>
@@ -58,7 +59,7 @@ export function Says({ refuses, children }: { refuses?: boolean; children: strin
 }
 
 /** The door of an app that chose no color. */
-export const PLAIN_DOOR = "#3a3f4d"
+export const PLAIN_DOOR = "#2c3c72"
 
 const SKIN = "#a9693f"
 const UNIFORM = "#23315e"
@@ -77,7 +78,7 @@ export function Scene({ app, pose }: { app: Look | null; pose: Pose }) {
       {/* The wall is a pale version of the door's color, so the door stands out. */}
       <rect width="360" height="214" fill={color} />
       <rect width="360" height="214" fill="#fff" opacity=".6" />
-      <path d="M0 0h200L90 214H0z" fill="#fff" opacity=".1" />
+      {app ? <path d="M0 0h200L90 214H0z" fill="#fff" opacity=".1" /> : null}
       <rect y="190" width="360" height="24" fill={color} opacity=".5" />
 
       <rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9" />
