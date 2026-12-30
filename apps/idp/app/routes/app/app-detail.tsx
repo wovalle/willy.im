@@ -32,7 +32,7 @@ import type { ResourceTypeDecl } from "~/lib/metadata"
 import type { ResourceInstance } from "~/lib/resources.server"
 import type { Context } from "@willyim/kit"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
-import { APP_PERMISSIONS, type AppPermission, type AppRole } from "~/lib/permissions"
+import { APP_PERMISSION_LABELS, APP_PERMISSIONS, type AppPermission, type AppRole } from "~/lib/permissions"
 import { fileText, parseUriList } from "~/lib/validate"
 import {
   AlertDialog,
@@ -1178,11 +1178,14 @@ const selectClass =
 function PermissionPicker({
   name,
   options,
+  labels,
   selected,
   disabled,
 }: {
   name: string
   options: readonly string[]
+  /** What each one means, when it is one of ours; an app's own are only names. */
+  labels?: Record<string, string>
   selected: string[]
   disabled?: boolean
 }) {
@@ -1200,9 +1203,9 @@ function PermissionPicker({
             disabled={disabled}
             className="size-3.5"
           />
-          {APP_PERMISSION_LABELS[p as AppPermission] ? (
+          {labels?.[p] ? (
             <span>
-              {APP_PERMISSION_LABELS[p as AppPermission]}{" "}
+              {labels[p]}{" "}
               <span className="text-muted-foreground font-mono">{p}</span>
             </span>
           ) : (
@@ -1418,7 +1421,7 @@ function InviteMemberForm({
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label className="text-muted-foreground text-xs">What they can manage here</Label>
-            <PermissionPicker name="permissions" options={APP_PERMISSIONS} selected={[]} disabled={busy} />
+            <PermissionPicker name="permissions" options={APP_PERMISSIONS} labels={APP_PERMISSION_LABELS} selected={[]} disabled={busy} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label className="text-muted-foreground text-xs">What they can do in the app</Label>
@@ -1512,7 +1515,7 @@ function MemberRow({
                   <Label className="text-muted-foreground text-xs">What they can manage here</Label>
                   <PermissionPicker
                     name="permissions"
-                    options={APP_PERMISSIONS}
+                    options={APP_PERMISSIONS} labels={APP_PERMISSION_LABELS}
                     selected={member.permissions ?? []}
                     disabled={busy}
                   />
@@ -1688,7 +1691,7 @@ function CreateApiKeyForm({
         <Label className="text-muted-foreground text-xs">Permissions</Label>
         <PermissionPicker
           name="permissions"
-          options={APP_PERMISSIONS}
+          options={APP_PERMISSIONS} labels={APP_PERMISSION_LABELS}
           selected={[]}
           disabled={busy || disabled}
         />

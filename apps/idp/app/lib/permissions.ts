@@ -58,7 +58,7 @@ export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
   "workspace:delete": "Delete workspaces",
   "member:read": "See members",
   "member:invite": "Invite members",
-  "member:manage": "Change and remove members",
+  "member:manage": "Change or remove members, and who is in each workspace",
   "apikey:read": "See this app's API keys",
   "apikey:create": "Create API keys",
   "apikey:revoke": "Turn off API keys",
@@ -68,7 +68,7 @@ export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
   "userkey:validate": "Check if a person's key works",
   "identity:resolve": "Look up who a Slack or Discord ID is",
   "audit:read": "See the activity",
-  "user:impersonate": "Act as another person",
+  "user:impersonate": "Act as a member (superadmins only)",
 }
 
 export type AppRole = keyof (typeof appRbac)["roles"] & string
