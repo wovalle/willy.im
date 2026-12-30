@@ -12,8 +12,11 @@ export default defineConfig({
     cloudflare({
       viteEnvironment: { name: "ssr" },
       persistState: { path: "e2e/.state" },
-      config: {
-        vars: {
+      config: (worker) => {
+        // Every flow comes from one address, faster than any office would.
+        worker.ratelimits = []
+        worker.vars = {
+          ...worker.vars,
           APP_ENV: "development",
           BETTER_AUTH_URL: "http://localhost:5173",
           BETTER_AUTH_SECRET: "e2e-only-not-a-secret-e2e-only-not-a-secret",
@@ -24,7 +27,7 @@ export default defineConfig({
           GOOGLE_CLIENT_SECRET: "e2e",
           DISCORD_CLIENT_ID: "e2e",
           DISCORD_CLIENT_SECRET: "e2e",
-        },
+        }
       },
     }),
     tailwindcss(),

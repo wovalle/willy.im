@@ -1,5 +1,6 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
+import type { Look } from "~/lib/consent.server"
 import type { MyApp } from "~/lib/my-apps.server"
 import { PLAIN_DOOR, Says, Scene } from "~/components/doorway"
 
@@ -11,10 +12,14 @@ import { PLAIN_DOOR, Says, Scene } from "~/components/doorway"
 export function Hallway({ says, doors, children }: { says: string; doors: ReactNode; children?: ReactNode }) {
   return (
     <section className="bg-card overflow-hidden rounded-2xl ring-1 ring-foreground/10 lg:grid lg:grid-cols-[21rem_1fr]">
-      <div className="lg:border-r">
+      {/* On a wide screen the guard's wall is as tall as the hallway, and he speaks from below. */}
+      <div
+        className="flex flex-col lg:flex-col-reverse lg:bg-(--wall)"
+        style={{ "--wall": `color-mix(in srgb, ${PLAIN_DOOR} 40%, white)` } as CSSProperties}
+      >
         <Scene app={null} pose="open" />
-        <div className="p-5">
-          <Says>{says}</Says>
+        <div className="p-5 lg:pb-4">
+          <Says className="lg:before:top-auto lg:before:-bottom-2">{says}</Says>
         </div>
       </div>
       <div className="flex flex-col gap-8 p-5 pt-2 lg:justify-between lg:p-7">
@@ -22,6 +27,19 @@ export function Hallway({ says, doors, children }: { says: string; doors: ReactN
         {children}
       </div>
     </section>
+  )
+}
+
+/** An app at a glance, next to its name: a piece of its door. */
+export function AppTile({ app }: { app: Look }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="mr-1.5 flex size-9 shrink-0 items-center justify-center rounded-md font-semibold text-white"
+      style={{ backgroundColor: app.color ?? PLAIN_DOOR }}
+    >
+      {app.logo ? <img src={app.logo} alt="" className="size-6 object-contain" /> : app.name[0].toUpperCase()}
+    </span>
   )
 }
 
@@ -46,7 +64,7 @@ export function Door({ app, children }: { app: MyApp; children?: ReactNode }) {
               {app.name}
             </span>
             <span aria-hidden="true" className="absolute inset-x-[13%] bottom-[7%] h-[22%] rounded-xs border-2 border-white/30" />
-            <span aria-hidden="true" className="absolute top-[60%] left-[5%] size-2 rounded-full bg-[#ffd66b]" />
+            <span aria-hidden="true" className="absolute top-[66%] left-[5%] size-2 rounded-full bg-[#ffd66b]" />
           </span>
         </span>
       </a>
