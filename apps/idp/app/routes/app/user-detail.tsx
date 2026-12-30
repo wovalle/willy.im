@@ -122,8 +122,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
             Their other accounts
           </CardTitle>
           <CardDescription>
-            When they write to an app from Slack, WhatsApp, Telegram or Discord, this is how it knows it's them.
-            Discord they connect themselves, with this link.
+            So an app knows it's them when they write to it. They connect Discord themselves, with this link.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -146,7 +145,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
       <Card>
         <CardHeader>
           <CardTitle>Sign them out</CardTitle>
-          <CardDescription>Of Guachi and every app, on all their devices. They can sign in again.</CardDescription>
+          <CardDescription>Of every app, on all their devices.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form method="post" className="flex flex-col">
@@ -253,7 +252,7 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
                 Remove {provider} {identity.externalId}?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Apps they write to from {provider} will stop knowing it's them. You can add it again later.
+                Apps they write to from {provider} will stop knowing it's them.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

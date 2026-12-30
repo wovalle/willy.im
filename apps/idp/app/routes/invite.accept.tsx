@@ -15,7 +15,7 @@ import { Button } from "~/components/ui/button"
 import { appContext } from "~/context"
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageTitle(loginCopy[loaderData?.lang ?? "en"].inviteTitle, loaderData?.app?.name)
+  return pageTitle(loginCopy[loaderData?.lang ?? "en"].inviteTitle)
 }
 
 /** Where an invitation's link lands: in the app, or at its door with their email filled in. */
@@ -94,13 +94,13 @@ export default function InviteAccept({ loaderData, actionData }: Route.Component
 
   if (expired?.asked)
     return (
-      <Doorway lang={lang} app={app} own pose="list" says={t.inviteAsked(expired.by)}>
+      <Doorway lang={lang} app={app} pose="list" says={t.inviteAsked(expired.by)}>
         <p className="text-muted-foreground text-sm">{t.inviteAskedHint}</p>
       </Doorway>
     )
 
   return (
-    <Doorway lang={lang} app={app} own pose="stop" says={t.inviteInvalid} refuses>
+    <Doorway lang={lang} app={app} pose="stop" says={t.inviteInvalid} refuses>
       <p className="text-muted-foreground text-sm">{expired?.canAsk ? t.inviteAsk(expired.by) : t.inviteUsed}</p>
       {actionData?.failed ? (
         <p className="text-destructive text-sm" role="alert">

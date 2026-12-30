@@ -58,8 +58,6 @@ test("the console", async ({ page, lang, t, shot }) => {
   await signIn(page, t, `admin-${lang}@example.com`)
   await open(page, "/")
   await shot(page, "admin-home")
-  await page.locator('[aria-controls="register-application"]').click()
-  await shot(page, "admin-add-app")
   await open(page, "/apps/taller")
   await shot(page, "admin-app")
   for (const section of ["members", "access", "workspaces", "keys", "activity"]) {

@@ -52,7 +52,7 @@ export default function ConsoleLayout({ loaderData }: Route.ComponentProps) {
           <span className="flex items-center gap-2">
             <UserCog className="size-4" />
             <span>
-              You're acting as <span className="font-medium">{email}</span>. Everything you do is done as them.
+              You're acting as <span className="font-medium">{email}</span>.
             </span>
           </span>
           <Form method="post" action="/impersonation/stop">

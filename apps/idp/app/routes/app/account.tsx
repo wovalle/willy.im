@@ -256,7 +256,6 @@ function NameCard({ t, name: current }: { t: LoginCopy; name: string }) {
     <Card>
       <CardHeader>
         <CardTitle>{t.accountName}</CardTitle>
-        <CardDescription>{t.renameHeading}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form onSubmit={save} className="flex flex-col gap-3 sm:flex-row">
