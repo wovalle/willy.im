@@ -47,7 +47,7 @@ describe("sign-in page", () => {
     expect(html).toContain('lang="es"')
     expect(html).toContain("Antes de entrar a Ink, necesito saber quién eres.")
     expect(html).toContain("Continuar con Google")
-    expect(html).toContain("¿Primera vez? También es por aquí.")
+    expect(html).toContain("¿Primera vez? Son los mismos pasos.")
   })
 
   it("asks for the invited email on an invite-only app", async () => {

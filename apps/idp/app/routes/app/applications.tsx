@@ -8,6 +8,7 @@ import { UNNAMED_CLIENT } from "~/lib/client-display"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
 import { first } from "~/lib/login-copy"
 import { doorsOf, type MyApp } from "~/lib/my-apps.server"
+import { day } from "~/lib/day"
 import { fileText, parseUriList } from "~/lib/validate"
 import { Door, Hallway } from "~/components/hallway"
 import { Button } from "~/components/ui/button"
@@ -117,8 +118,8 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
           aria-controls="register-application"
           onClick={() => setFormOpen(!showForm)}
         >
-          <Plus className="size-4" />
-          Add an app
+          {showForm ? null : <Plus className="size-4" />}
+          {showForm ? "Close" : "Add an app"}
         </Button>
       </Hallway>
 
@@ -137,7 +138,7 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="app">
-                  Short name <span className="text-muted-foreground font-normal">(for its code, can't change later)</span>
+                  Short name <span className="text-muted-foreground font-normal">(its ID for developers, can't change later)</span>
                 </Label>
                 <Input id="app" name="app" placeholder="invoices" required disabled={busy} />
               </div>
@@ -227,8 +228,8 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
                     ) : null}
                   </TableCell>
                   <TableCell>{c.people}</TableCell>
-                  <TableCell>{c.connections}</TableCell>
-                  <TableCell>{c.lastUsedAt ? new Date(c.lastUsedAt).toLocaleDateString() : "Never"}</TableCell>
+                  <TableCell>{c.connections || "Not in use"}</TableCell>
+                  <TableCell>{c.lastUsedAt ? day(c.lastUsedAt) : "Never"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

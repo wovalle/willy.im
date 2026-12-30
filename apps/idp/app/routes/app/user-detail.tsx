@@ -3,6 +3,7 @@ import { Link2, Loader2, LogOut, Plus, Trash2 } from "lucide-react"
 
 import type { Route } from "./+types/user-detail"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
+import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
 import {
   AlertDialog,
@@ -34,6 +35,12 @@ import { appContext } from "~/context"
 // lowercases whatever it's given — but a fixed set keeps the console honest
 // about which providers actually resolve elsewhere in the IdP.
 const PROVIDERS = ["slack", "whatsapp", "telegram"] as const
+const PROVIDER_NAMES: Record<string, string> = {
+  slack: "Slack",
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
+  discord: "Discord",
+}
 
 export async function loader({ request, context: router, params }: Route.LoaderArgs) {
   const context = router.get(appContext)
@@ -125,7 +132,8 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
             Their other accounts
           </CardTitle>
           <CardDescription>
-            When they write to an app from Slack, WhatsApp or Telegram, this is how it knows it's them.
+            When they write to an app from Slack, WhatsApp, Telegram or Discord, this is how it knows it's them.
+            They connect Discord themselves, at /link/discord.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -160,7 +168,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
 /** Pin an external id to this user: provider + external id + optional label. */
 function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null }) {
   const selectClass =
-    "border-input bg-transparent focus-visible:ring-ring/50 h-9 rounded-md border px-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:outline-none"
+    "border-input bg-transparent focus-visible:ring-ring/50 h-8 rounded-md border px-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:outline-none"
   return (
     <Form method="post" className="flex flex-col gap-3 rounded-lg border p-4">
       <input type="hidden" name="intent" value="link" />
@@ -171,7 +179,7 @@ function LinkIdentityForm({ busy, error }: { busy: boolean; error: string | null
           <select id="provider" name="provider" disabled={busy} className={selectClass}>
             {PROVIDERS.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {PROVIDER_NAMES[p]}
               </option>
             ))}
           </select>
@@ -217,17 +225,18 @@ type IdentityRowData = {
 /** A single linked identity with an inline unlink confirmation. */
 function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: boolean }) {
   const submit = useSubmit()
+  const provider = PROVIDER_NAMES[identity.provider] ?? identity.provider
   return (
     <TableRow>
       <TableCell>
-        <Badge variant="secondary">{identity.provider}</Badge>
+        <Badge variant="secondary">{provider}</Badge>
       </TableCell>
       <TableCell>
         <code className="font-mono text-xs">{identity.externalId}</code>
       </TableCell>
       <TableCell className="text-muted-foreground">{identity.label || "—"}</TableCell>
       <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
-        {new Date(identity.createdAt as string).toLocaleDateString()}
+        {day(identity.createdAt)}
       </TableCell>
       <TableCell className="text-right whitespace-nowrap">
         <AlertDialog>
@@ -242,10 +251,10 @@ function IdentityRow({ identity, busy }: { identity: IdentityRowData; busy: bool
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Remove {identity.provider} {identity.externalId}?
+                Remove {provider} {identity.externalId}?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Apps they write to from {identity.provider} will stop knowing it's them. You can add it again later.
+                Apps they write to from {provider} will stop knowing it's them. You can add it again later.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

@@ -38,7 +38,7 @@ export async function loader({ request, context: router }: Route.LoaderArgs) {
   }
 }
 
-const LINK = "text-muted-foreground h-11"
+const LINK = "text-muted-foreground h-11 underline decoration-foreground/30"
 
 export default function MyApps({ loaderData }: Route.ComponentProps) {
   const { lang, apps, name, email, hasPasskey } = loaderData
@@ -84,7 +84,6 @@ export default function MyApps({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       <div className="flex flex-wrap justify-center">
-        <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/name">{t.rename}</Link>} />
         <Button variant="link" className={LINK} nativeButton={false} render={<Link to="/account">{t.account}</Link>} />
         <Button variant="link" className={LINK} onClick={signOut} disabled={!!pending}>
           {t.signOut}
@@ -95,7 +94,7 @@ export default function MyApps({ loaderData }: Route.ComponentProps) {
 
   if (!apps.length)
     return (
-      <Doorway lang={lang} app={null} pose="stop" says={t.appsNone(name)}>
+      <Doorway lang={lang} app={null} pose="stop" says={t.appsNone(name, email)}>
         {more}
       </Doorway>
     )

@@ -86,7 +86,7 @@ test("an invitation", async ({ page, baseURL, lang, t, shot }) => {
   await shot(page, "invite")
   await expect(page.getByLabel(t.email)).toHaveValue(email)
   await askForCode(page, t, email)
-  await expect(page.getByRole("button", { name: t.enter("Finca"), exact: true })).toBeVisible()
+  await expect(page.locator("svg[data-pose]")).toContainText("Finca")
   await page.getByLabel(t.code).fill((await codeMail(email)).code)
 
   await sayName(page, t)
