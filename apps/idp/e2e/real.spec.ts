@@ -40,3 +40,15 @@ test("mails", async ({ page, request, lang, shot }) => {
     await shot(page, name)
   }
 })
+
+test("kasso invites", async ({ page, t, shot }) => {
+  await page.goto("/invite/accept?token=real-k")
+  await onPage(page, t.holdInvited("Kasso", "Marta Díaz"))
+  await shot(page, "k-invite")
+  await press(page, t.sendCode)
+  await onPage(page, t.codeSent("ana@example.com"))
+  await shot(page, "k-invite-code")
+  await page.goto("/invite/accept?token=real-old")
+  await onPage(page, t.inviteInvalid)
+  await shot(page, "k-invite-expired")
+})
