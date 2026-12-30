@@ -61,14 +61,14 @@ export const APP_PERMISSION_LABELS: Record<AppPermission, string> = {
   "member:manage": "Change or remove members, and who is in each workspace",
   "apikey:read": "See this app's API keys",
   "apikey:create": "Create API keys",
-  "apikey:revoke": "Turn off API keys",
+  "apikey:revoke": "Cancel API keys for good",
   "userkey:read": "See the keys people made",
   "userkey:create": "Create keys for people",
-  "userkey:revoke": "Turn off people's keys",
+  "userkey:revoke": "Cancel people's keys for good",
   "userkey:validate": "Check if a person's key works",
-  "identity:resolve": "Look up who a Slack or Discord ID is",
+  "identity:resolve": "Look up who someone is on Slack, WhatsApp, Telegram or Discord",
   "audit:read": "See the activity",
-  "user:impersonate": "Act as a member (only Guachi's admins can)",
+  "user:impersonate": "Act as a member (only works for Guachi's own admins)",
 }
 
 export type AppRole = keyof (typeof appRbac)["roles"] & string

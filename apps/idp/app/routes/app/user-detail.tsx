@@ -50,7 +50,7 @@ export async function loader({ request, context: router, params }: Route.LoaderA
   const { user } = await ctx.services.users.find({ id: params.userId })
   if (!user) throw new Response("User not found", { status: 404 })
   const { identities } = await ctx.services.identities.list({ userId: params.userId })
-  return { user, identities }
+  return { user, identities, discordLink: `${new URL(request.url).origin}/link/discord` }
 }
 
 export async function action({ request, context: router, params }: Route.ActionArgs) {
@@ -91,7 +91,7 @@ export async function action({ request, context: router, params }: Route.ActionA
 }
 
 export default function UserDetail({ loaderData }: Route.ComponentProps) {
-  const { user, identities } = loaderData
+  const { user, identities, discordLink } = loaderData
   const actionData = useActionData<typeof action>()
   const nav = useNavigation()
   const busy = nav.state !== "idle"
@@ -133,7 +133,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
           </CardTitle>
           <CardDescription>
             When they write to an app from Slack, WhatsApp, Telegram or Discord, this is how it knows it's them.
-            They connect Discord themselves, at /link/discord.
+            They connect Discord themselves, at {discordLink}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">

@@ -19,7 +19,7 @@ const en = {
     `${by ? `${by} invited you` : "You're invited"} to ${app}, so you're on the list. I just need to check it's you.`,
   notOnList: (app: string | null) =>
     `That email isn't on ${app ? `${app}'s` : "the"} list. Use the one you were invited with, or ask to have this one invited.`,
-  firstTime: "First time? It's the same steps.",
+  firstTime: (google: boolean) => `First time? Use ${google ? "Google or " : ""}your email.`,
   google: "Continue with Google",
   or: "or",
   email: "Your email",
@@ -89,12 +89,12 @@ const en = {
   inviteTitle: "Invitation",
   inviteExpired: "Your invitation expired. Ask whoever invited you to send another one.",
   inviteInvalid:
-    "This invitation no longer works. It was already used, or there's a newer one in your email.",
+    "This invitation no longer works. It was already used, or there's a newer one in your email. If you never used it, ask for another one.",
 
   appsTitle: "Your apps",
   appsHeading: (name: string | null) => `Hi${first(name) ? `, ${first(name)}` : ""}. These are your apps. Which one do I open?`,
   appsNone: (name: string | null, email: string) =>
-    `Hi${first(name) ? `, ${first(name)}` : ""}. You have no apps yet. Go to the one you want, or ask to be invited as ${email}.`,
+    `Hi${first(name) ? `, ${first(name)}` : ""}. You have no apps yet. Open the address of the one you want, or ask whoever runs it to invite ${email}.`,
   addPasskey: "Set up fingerprint, face or PIN",
   passkeyAdded: "Done. Next time, use your fingerprint, face or PIN.",
   passkeyFailed: "We couldn't save it. Try again.",
@@ -153,7 +153,7 @@ const es: LoginCopy = {
     `${by ? `${by} te invitó` : "Te invitaron"} a ${app}, así que estás en la lista. Solo me falta confirmar que eres tú.`,
   notOnList: (app) =>
     `Ese correo no está en la lista${app ? ` de ${app}` : ""}. Usa el correo donde te invitaron, o pide que inviten este.`,
-  firstTime: "¿Primera vez? Son los mismos pasos.",
+  firstTime: (google) => `¿Primera vez? Entra con ${google ? "Google o con " : ""}tu correo.`,
   google: "Continuar con Google",
   or: "o",
   email: "Tu correo",
@@ -221,12 +221,12 @@ const es: LoginCopy = {
 
   inviteTitle: "Invitación",
   inviteExpired: "Tu invitación venció. Pídele otra a quien te invitó.",
-  inviteInvalid: "Esta invitación ya no funciona. Ya se usó, o tienes una más nueva en tu correo.",
+  inviteInvalid: "Esta invitación ya no funciona. Ya se usó, o tienes una más nueva en tu correo. Si nunca la usaste, pide otra.",
 
   appsTitle: "Tus apps",
   appsHeading: (name) => `Hola${first(name) ? `, ${first(name)}` : ""}. Estas son tus apps. ¿Cuál te abro?`,
   appsNone: (name, email) =>
-    `Hola${first(name) ? `, ${first(name)}` : ""}. Todavía no tienes apps. Ve a la que buscas, o pide que inviten a ${email}.`,
+    `Hola${first(name) ? `, ${first(name)}` : ""}. Todavía no tienes apps. Abre la dirección de la que quieres, o pídele a quien la maneja que invite a ${email}.`,
   addPasskey: "Activar huella, rostro o PIN",
   passkeyAdded: "Listo. La próxima vez, usa tu huella, rostro o PIN.",
   passkeyFailed: "No pudimos guardarlo. Prueba otra vez.",

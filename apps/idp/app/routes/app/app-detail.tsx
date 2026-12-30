@@ -548,7 +548,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
             Members
           </CardTitle>
           <CardDescription>
-            Admins can do everything. Members can do only what you tick. Someone Guachi already knows
+            The app's admins can do everything here. Members can do only what you tick. Someone Guachi already knows
             is added right away; anyone else gets an invitation by email.
           </CardDescription>
         </CardHeader>
