@@ -98,11 +98,15 @@ test("an invitation", async ({ page, baseURL, lang, t, shot }) => {
   await shot(page, "invite-email")
   await page.getByRole("link").first().click()
 
+  // From here to the code it's the app's own page: no guard, and not his name on the tab.
   await onPage(page, t.holdInvited("Finca", "Marta Díaz"))
+  await expect(page).toHaveTitle(`${t.inviteTitle} · Finca`)
   await shot(page, "invite")
   await expect(page.getByLabel(t.email)).toHaveValue(email)
   await askForCode(page, t, email)
-  await expect(page.locator("svg[data-pose]")).toContainText("Finca")
+  await expect(page.locator("svg[data-door]")).toContainText("Finca")
+  await expect(page.locator("svg[data-pose]")).toHaveCount(0)
+  await shot(page, "invite-code")
   await page.getByLabel(t.code).fill((await codeMail(email)).code)
 
   await sayName(page, t)

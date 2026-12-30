@@ -23,7 +23,9 @@ import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageTitle(loginCopy[loaderData?.lang ?? "en"].title)
+  const t = loginCopy[loaderData?.lang ?? "en"]
+  if (loaderData?.app && loaderData.invitation) return pageTitle(t.inviteTitle, loaderData.app.name)
+  return pageTitle(t.title)
 }
 
 // Mid-OIDC, the plugin sends the user here with the authorize request on the
@@ -218,7 +220,15 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <Doorway lang={lang} app={app} pose={step === "code" ? "list" : "stop"} says={says()} bold={step === "code" ? email : appName} refuses={refused}>
+    <Doorway
+      lang={lang}
+      app={app}
+      own={!!invitation}
+      pose={step === "code" ? "list" : "stop"}
+      says={says()}
+      bold={step === "code" ? email : appName}
+      refuses={refused}
+    >
       {expired ? (
         <p className="text-muted-foreground text-sm" role="status">
           {t.expired(appName)}

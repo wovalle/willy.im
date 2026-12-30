@@ -5,6 +5,7 @@ import type { Look } from "~/lib/consent.server"
 import type { Lang } from "~/lib/lang"
 import { cn } from "~/lib/utils"
 import { LanguageSwitch } from "~/components/language-switch"
+import { AppIcon } from "~/components/mosaic"
 
 /**
  * What the guard is doing: stopping them, checking his list, or showing them
@@ -14,7 +15,8 @@ export type Pose = "stop" | "list" | "open"
 
 /**
  * Every sign-in page: the app's door, the guard in front of it, what he says
- * (the page's heading), and what they answer with.
+ * (the page's heading), and what they answer with. On an invitation's pages the
+ * app says it, with no guard (`own`).
  */
 export function Doorway(props: {
   lang: Lang
@@ -26,20 +28,26 @@ export function Doorway(props: {
   bold?: string | null
   /** No door, only his face: a page that isn't on the way into anything. */
   aside?: boolean
-  /** He isn't letting them in. */
+  /** The app speaks, not the guard, and he isn't drawn: an invitation is the app's own, like its email. */
+  own?: boolean
+  /** They aren't getting in. */
   refuses?: boolean
   children?: ReactNode
 }) {
-  const { lang, app, pose, says, bold = app?.name, aside, refuses, children } = props
+  const { lang, app, pose, says, bold = app?.name, aside, own, refuses, children } = props
+  // With no app to speak, it's the guard after all.
+  const speaker = own ? app : null
   return (
     <main id="main" lang={lang} className="flex min-h-svh flex-col items-center sm:justify-center sm:p-6">
       <div className="sm:bg-card flex w-full max-w-md flex-col overflow-hidden sm:max-w-sm sm:rounded-2xl sm:ring-1 sm:ring-foreground/10">
-        {aside ? null : <Scene app={app} pose={pose} />}
+        {aside ? null : speaker ? <Door app={speaker} /> : <Scene app={app} pose={pose} />}
         <div className="flex flex-col gap-4 p-5">
           {aside ? (
-            <Greeting bold={bold}>{says}</Greeting>
+            <Greeting bold={bold} app={speaker}>
+              {says}
+            </Greeting>
           ) : (
-            <Says refuses={refuses} bold={bold}>
+            <Says refuses={refuses} bold={bold} className={speaker ? "before:left-1/2 before:-translate-x-1/2" : undefined}>
               {says}
             </Says>
           )}
@@ -91,11 +99,15 @@ export function Says(props: { refuses?: boolean; bold?: string | null; className
   )
 }
 
-/** The guard, small, next to what he says: the top of a page that isn't an app's door. */
-export function Greeting({ bold, children }: { bold?: string | null; children: string }) {
+/** The guard, small, or the app that speaks, next to what they say: the top of a page that isn't an app's door. */
+export function Greeting({ bold, app, children }: { bold?: string | null; app?: Look | null; children: string }) {
   return (
     <div className="flex items-center gap-4">
-      <GuardFace className="size-14 shrink-0 rounded-full sm:size-16" />
+      {app ? (
+        <AppIcon app={app} className="size-14 text-2xl sm:size-16" />
+      ) : (
+        <GuardFace className="size-14 shrink-0 rounded-full sm:size-16" />
+      )}
       <Says bold={bold} className="min-w-0 before:top-1/2 before:-left-1.5 before:size-4 before:-translate-y-1/2">
         {children}
       </Says>
@@ -111,18 +123,22 @@ const LIGHT = "#ffe9b0"
 
 const STAR = "M72 180l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"
 
-/** The guard's movement is in app.css (`guard-*`), and off for people who ask for less of it. */
-export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; className?: string }) {
-  const color = app?.color ?? PLAIN_DOOR
-  const open = pose === "open"
+/** The wall, a pale version of the door's color, so the door stands out. */
+function Wall({ app, color }: { app: Look | null; color: string }) {
   return (
-    <svg viewBox="-60 0 480 214" aria-hidden="true" data-pose={pose} className={cn("block w-full", className)}>
-      {/* The wall is a pale version of the door's color, so the door stands out. */}
+    <>
       <rect x="-60" width="480" height="214" fill={color} />
       <rect x="-60" width="480" height="214" fill="#fff" opacity=".6" />
       {app ? <path d="M-60 0h260L90 214H-60z" fill="#fff" opacity=".1" /> : null}
       <rect x="-60" y="190" width="480" height="24" fill={color} opacity=".5" />
+    </>
+  )
+}
 
+/** The door in its frame, with the app's sign on it. */
+function Leaf({ app, color, open }: { app: Look | null; color: string; open?: boolean }) {
+  return (
+    <>
       <rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9" />
       <rect x="212" y="22" width="106" height="168" fill={LIGHT} />
       {open ? <path d="M212 190h70l10 24H176z" fill={LIGHT} opacity=".55" /> : null}
@@ -132,6 +148,30 @@ export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; 
         <circle cx="222" cy="126" r="4" fill={GOLD} />
         {app ? <Sign app={app} /> : <path d={STAR} transform="translate(92 -379) scale(2.4)" fill={GOLD} />}
       </g>
+    </>
+  )
+}
+
+/** The app's door in the middle, with nobody in front of it. */
+function Door({ app }: { app: Look }) {
+  const color = app.color ?? PLAIN_DOOR
+  return (
+    <svg viewBox="-60 0 480 214" aria-hidden="true" data-door className="block w-full">
+      <Wall app={app} color={color} />
+      <g transform="translate(-85)">
+        <Leaf app={app} color={color} />
+      </g>
+    </svg>
+  )
+}
+
+/** The guard's movement is in app.css (`guard-*`), and off for people who ask for less of it. */
+export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; className?: string }) {
+  const color = app?.color ?? PLAIN_DOOR
+  return (
+    <svg viewBox="-60 0 480 214" aria-hidden="true" data-pose={pose} className={cn("block w-full", className)}>
+      <Wall app={app} color={color} />
+      <Leaf app={app} color={color} open={pose === "open"} />
 
       <g className="guard-sway">
         <g className="guard-bob">
