@@ -5,6 +5,7 @@ import type { Route } from "./+types/user-detail"
 import { attempt, consoleContext, refused } from "~/lib/console.server"
 import { day } from "~/lib/day"
 import { Avatar } from "~/components/avatar"
+import { CopyButton } from "~/components/copy-button"
 import { Row, Rows } from "~/components/rows"
 import {
   AlertDialog,
@@ -95,7 +96,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       {/* Breadcrumb-as-title: the back link is the trail, the leaf is the h1. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-1">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar userId={user.id} src={user.image} size={32} />
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-baseline gap-1.5">
@@ -111,13 +112,7 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
             <h1 className="min-w-0 text-xl font-semibold tracking-tight break-words">{user.name || user.email}</h1>
           </nav>
         </div>
-        <Form method="post" className="contents">
-          <input type="hidden" name="intent" value="sign_out_everywhere" />
-          <Button type="submit" variant="outline" disabled={busy} className="h-11 sm:h-9">
-            <LogOut className="size-4" />
-            Sign them out everywhere
-          </Button>
-        </Form>
+        {user.name ? <p className="text-muted-foreground text-sm break-words">{user.email}</p> : null}
       </div>
 
       <Card>
@@ -128,10 +123,13 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
           </CardTitle>
           <CardDescription>
             When they write to an app from Slack, WhatsApp, Telegram or Discord, this is how it knows it's them.
-            They connect Discord themselves, at {discordLink}
+            Discord they connect themselves, with this link.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
+          <div>
+            <CopyButton value={discordLink} label="Copy the Discord link" show />
+          </div>
           {identities.length === 0 ? (
             <p className="text-muted-foreground text-sm">No other accounts yet.</p>
           ) : (
@@ -142,6 +140,22 @@ export default function UserDetail({ loaderData }: Route.ComponentProps) {
             </Rows>
           )}
           <LinkIdentityForm key={identities.length} busy={busy} error={field === "link" ? (error ?? null) : null} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Sign them out</CardTitle>
+          <CardDescription>Of Guachi and every app, on all their devices. They can sign in again.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form method="post" className="flex flex-col">
+            <input type="hidden" name="intent" value="sign_out_everywhere" />
+            <Button type="submit" variant="outline" disabled={busy} className="h-11 sm:h-9 sm:self-start">
+              <LogOut className="size-4" />
+              Sign them out everywhere
+            </Button>
+          </Form>
         </CardContent>
       </Card>
     </div>

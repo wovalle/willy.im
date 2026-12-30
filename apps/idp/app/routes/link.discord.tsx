@@ -109,7 +109,7 @@ export default function LinkDiscord({ loaderData }: Route.ComponentProps) {
   const problem = error && errorText(t, error)
 
   return (
-    <Doorway lang={lang} app={null} pose={linkedId ? "open" : "list"} says={linkedId ? t.discordDone : t.discordAsk}>
+    <Doorway lang={lang} app={null} pose="list" aside says={linkedId ? t.discordDone : t.discordAsk}>
       {problem ? (
         <p className="text-destructive text-sm" role="alert">
           {problem}

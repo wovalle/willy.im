@@ -21,19 +21,27 @@ export function Doorway(props: {
   app: Look | null
   pose: Pose
   says: string
+  /** What stands out in it. The app's name, unless something else matters more. */
+  bold?: string | null
+  /** No door, only his face: a page that isn't on the way into anything. */
+  aside?: boolean
   /** He isn't letting them in. */
   refuses?: boolean
   children?: ReactNode
 }) {
-  const { lang, app, pose, says, refuses, children } = props
+  const { lang, app, pose, says, bold = app?.name, aside, refuses, children } = props
   return (
     <main id="main" lang={lang} className="flex min-h-svh flex-col items-center sm:justify-center sm:p-6">
       <div className="sm:bg-card flex w-full max-w-md flex-col overflow-hidden sm:max-w-sm sm:rounded-2xl sm:ring-1 sm:ring-foreground/10">
-        <Scene app={app} pose={pose} />
+        {aside ? null : <Scene app={app} pose={pose} />}
         <div className="flex flex-col gap-4 p-5">
-          <Says refuses={refuses} bold={app?.name}>
-            {says}
-          </Says>
+          {aside ? (
+            <Greeting bold={bold}>{says}</Greeting>
+          ) : (
+            <Says refuses={refuses} bold={bold}>
+              {says}
+            </Says>
+          )}
           {children}
         </div>
       </div>
@@ -52,7 +60,8 @@ function withBold(text: string, name: string): ReactNode {
     return (
       <>
         {text.slice(0, at)}
-        <strong className="font-bold">{name}</strong>
+        {/* An email moves to its own line before it breaks. */}
+        <strong className="inline-block max-w-full font-bold">{name}</strong>
         {text.slice(end)}
       </>
     )
@@ -69,7 +78,7 @@ export function Says(props: { refuses?: boolean; bold?: string | null; className
       role={refuses ? "alert" : undefined}
       className={cn(
         "says relative rounded-2xl px-4 py-3.5 text-neutral-950",
-        "before:absolute before:-top-2 before:left-[4.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
+        "before:absolute before:-top-2 before:left-[6.5rem] before:size-5 before:rotate-45 before:rounded-sm before:bg-inherit",
         refuses ? "bg-red-200" : "bg-neutral-50",
         className,
       )}
@@ -77,6 +86,18 @@ export function Says(props: { refuses?: boolean; bold?: string | null; className
       <h1 className="relative text-lg leading-snug font-normal break-words">
         {bold ? withBold(children, bold) : children}
       </h1>
+    </div>
+  )
+}
+
+/** The guard, small, next to what he says: the top of a page that isn't an app's door. */
+export function Greeting({ bold, children }: { bold?: string | null; children: string }) {
+  return (
+    <div className="flex items-center gap-4">
+      <GuardFace className="size-14 shrink-0 rounded-full sm:size-16" />
+      <Says bold={bold} className="min-w-0 before:top-1/2 before:-left-1.5 before:size-4 before:-translate-y-1/2">
+        {children}
+      </Says>
     </div>
   )
 }
@@ -97,12 +118,12 @@ export function Scene({ app, pose, className }: { app: Look | null; pose: Pose; 
   const color = app?.color ?? PLAIN_DOOR
   const open = pose === "open"
   return (
-    <svg viewBox="0 0 360 214" aria-hidden="true" data-pose={pose} className={cn("block w-full", className)}>
+    <svg viewBox="-60 0 480 214" aria-hidden="true" data-pose={pose} className={cn("block w-full", className)}>
       {/* The wall is a pale version of the door's color, so the door stands out. */}
-      <rect width="360" height="214" fill={color} />
-      <rect width="360" height="214" fill="#fff" opacity=".6" />
-      {app ? <path d="M0 0h200L90 214H0z" fill="#fff" opacity=".1" /> : null}
-      <rect y="190" width="360" height="24" fill={color} opacity=".5" />
+      <rect x="-60" width="480" height="214" fill={color} />
+      <rect x="-60" width="480" height="214" fill="#fff" opacity=".6" />
+      {app ? <path d="M-60 0h260L90 214H-60z" fill="#fff" opacity=".1" /> : null}
+      <rect x="-60" y="190" width="480" height="24" fill={color} opacity=".5" />
 
       <rect x="204" y="14" width="122" height="176" rx="4" fill="#fff" opacity=".9" />
       <rect x="212" y="22" width="106" height="168" fill={LIGHT} />

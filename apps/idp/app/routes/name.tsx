@@ -75,7 +75,7 @@ export default function Name({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <Doorway lang={lang} app={app} pose="list" says={loaderData.name ? t.renameHeading : t.nameHeading}>
+    <Doorway lang={lang} app={app} pose="list" aside={!app} says={loaderData.name ? t.renameHeading : t.nameHeading}>
       {expired ? (
         <p className="text-sm" role="status">
           {t.nameSaved(appName)}

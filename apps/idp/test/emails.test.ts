@@ -25,14 +25,14 @@ describe("emails", () => {
     })
     expect(subject).toBe("Invitación a Ink / Invitation to Ink")
     expect(html).toContain("Marta te envió una invitación a Ink")
-    expect(html).toContain("Marta sent you an invitation to Ink.")
+    expect(html).toContain("Marta sent you an invitation to Ink")
     expect(html).toContain('href="https://idp.willy.im/invite/accept?token=t"')
   })
 
   it("an invitation from nobody in particular says so", () => {
     const { html } = inviteEmail({ app: "Ink", invitedBy: null, link })
     expect(html).toContain("Te enviaron una invitación a Ink")
-    expect(html).toContain("You got an invitation to Ink.")
+    expect(html).toContain("You got an invitation to Ink")
   })
 
   it("the guard's picture comes from where the link goes", () => {

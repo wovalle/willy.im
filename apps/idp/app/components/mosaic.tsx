@@ -3,17 +3,7 @@ import type { ReactNode } from "react"
 import type { Look } from "~/lib/consent.server"
 import type { MyApp } from "~/lib/my-apps.server"
 import { cn } from "~/lib/utils"
-import { GuardFace, PLAIN_DOOR, Says } from "~/components/doorway"
-
-/** The guard, small, next to what he says: the top of a page that isn't an app's door. */
-export function Greeting({ children }: { children: string }) {
-  return (
-    <div className="flex items-center gap-4">
-      <GuardFace className="size-14 shrink-0 rounded-full sm:size-16" />
-      <Says className="min-w-0 before:top-1/2 before:-left-1.5 before:size-4 before:-translate-y-1/2">{children}</Says>
-    </div>
-  )
-}
+import { PLAIN_DOOR } from "~/components/doorway"
 
 /** An app's icon: its logo on its color, or its initial. Decorative: its name is always next to it. */
 export function AppIcon({ app, className }: { app: Look; className?: string }) {

@@ -11,7 +11,8 @@ import { doorsOf, type MyApp } from "~/lib/my-apps.server"
 import { day } from "~/lib/day"
 import { fileText, parseUriList } from "~/lib/validate"
 import { ColorField } from "~/components/color-field"
-import { Greeting, Mosaic, MosaicApp } from "~/components/mosaic"
+import { Greeting } from "~/components/doorway"
+import { Mosaic, MosaicApp } from "~/components/mosaic"
 import { Row, Rows } from "~/components/rows"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -85,7 +86,7 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
   const created = actionData && "created" in actionData ? actionData.created : null
   const error = actionData && "error" in actionData ? actionData.error : null
   const field = actionData && "field" in actionData ? actionData.field : null
-  const uriRef = useRef<HTMLInputElement>(null)
+  const uriRef = useRef<HTMLTextAreaElement>(null)
   // null = automatic: open when there's nothing to list, or when a submit
   // produced something to show (validation error, one-time secret).
   const [formOpen, setFormOpen] = useState<boolean | null>(null)
@@ -148,25 +149,26 @@ export default function AdminApplications({ loaderData }: Route.ComponentProps) 
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="redirectUris">Return addresses (redirect URIs)</Label>
-              <Input
+              <textarea
                 id="redirectUris"
                 name="redirectUris"
                 ref={uriRef}
-                placeholder="https://invoices.example.com/api/auth/oauth2/callback/willyim"
+                rows={2}
+                placeholder="https://example.com/auth/callback"
                 aria-invalid={field === "redirectUris"}
                 aria-describedby="redirectUris-help"
                 required
                 disabled={busy}
-                className={FIELD}
+                className="border-input placeholder:text-muted-foreground focus-visible:ring-ring/50 aria-invalid:border-destructive w-full rounded-lg border bg-transparent px-2.5 py-2 text-base focus-visible:ring-3 focus-visible:outline-none sm:text-sm"
               />
               <p id="redirectUris-help" className="text-muted-foreground text-xs">
-                Where people land after signing in. Full addresses, separated by spaces or commas.
+                Where people land after signing in. Full addresses, one per line.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="logo">Logo (SVG)</Label>
-                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} className={FIELD} />
+                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} className={`${FIELD} pt-2.5 sm:pt-1.5`} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="color">Color</Label>

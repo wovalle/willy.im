@@ -41,9 +41,9 @@ export type SignupDecision =
 /** The code that refusal carries, so an OAuth callback can hand it to /login. */
 export const SIGNUP_NOT_ALLOWED = "signup_not_allowed"
 
-/** The message an unknown email sees on an invite-only app. */
+/** What an unknown email gets from an invite-only app: not why. */
 export const SIGNUP_NOT_ALLOWED_MESSAGE =
-  "This app is invite-only. Ask an administrator to invite your email address, then try again."
+  "There is no user with this email in this app."
 
 /**
  * The `client_id` a sign-in request belongs to, or null when it has none.

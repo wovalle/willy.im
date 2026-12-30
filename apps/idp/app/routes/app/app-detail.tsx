@@ -10,8 +10,7 @@ import {
   useSubmit,
 } from "react-router"
 import {
-  Check,
-  Copy,
+  ChevronDown,
   KeyRound,
   Loader2,
   Plus,
@@ -71,6 +70,7 @@ import {
 } from "~/components/ui/table"
 import { day } from "~/lib/day"
 import { doorsOf } from "~/lib/my-apps.server"
+import { CopyButton } from "~/components/copy-button"
 import { ColorField } from "~/components/color-field"
 import { AppIcon } from "~/components/mosaic"
 import { Adder, Row, Rows } from "~/components/rows"
@@ -318,7 +318,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
         </h1>
       </div>
 
-      <SectionTabs active={section} pendingInvites={invitations.length} />
+      <SectionTabs active={section} />
 
       {section === "overview" ? (
       /* OAuth configuration + app settings — the app's identity and config */
@@ -365,7 +365,7 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="logo">{application.logo ? "Replace logo (SVG)" : "Logo (SVG)"}</Label>
-                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} className={FIELD} />
+                <Input id="logo" name="logo" type="file" accept=".svg,image/svg+xml" disabled={busy} className={`${FIELD} pt-2.5 sm:pt-1.5`} />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="color">Color</Label>
@@ -767,11 +767,11 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
                   title={
                     <>
                       <span className="min-w-0 break-words">{p.email}</span>
-                      <Badge variant="secondary">{p.role}</Badge>
+                      <Badge variant="secondary">{p.role.charAt(0).toUpperCase() + p.role.slice(1)}</Badge>
                     </>
                   }
                 >
-                  <span>In {p.workspace}</span>
+                  <span>In {workspaces.find((w) => w.slug === p.workspace)?.name ?? p.workspace}</span>
                 </Row>
               ))}
             </Rows>
@@ -841,7 +841,13 @@ export default function AppDetail({ loaderData }: Route.ComponentProps) {
         </CardHeader>
         <CardContent>
           <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <AlertDialogTrigger render={<Button variant="destructive">Delete from Guachi</Button>} />
+            <AlertDialogTrigger
+              render={
+                <Button variant="destructive" className="h-11 sm:h-9">
+                  Delete {appName}
+                </Button>
+              }
+            />
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete {appName}?</AlertDialogTitle>
@@ -904,11 +910,11 @@ const LEGACY_SECTIONS: Record<string, string> = {
   "api-keys": "keys",
 }
 
-/** Top-level section switcher. Reads and writes the URL `?section=` param. */
-function SectionTabs({ active, pendingInvites }: { active: string; pendingInvites: number }) {
+/** Top-level section switcher: all of them in sight, in two rows on a phone. Reads and writes the URL `?section=` param. */
+function SectionTabs({ active }: { active: string }) {
   return (
     <div className="border-foreground/10 -mt-2 border-b">
-      <nav className="-mb-px flex gap-0.5 overflow-x-auto" aria-label="Sections">
+      <nav className="-mb-px grid grid-cols-3 gap-0.5 sm:flex" aria-label="Sections">
         {SECTIONS.map((s) => {
           const isActive = active === s.id
           return (
@@ -919,18 +925,13 @@ function SectionTabs({ active, pendingInvites }: { active: string; pendingInvite
               preventScrollReset
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap no-underline transition-colors",
+                "flex items-center justify-center border-b-2 px-3 py-3 sm:py-2.5 text-sm font-medium whitespace-nowrap no-underline transition-colors",
                 isActive
                   ? "border-foreground text-foreground"
                   : "text-muted-foreground hover:text-foreground border-transparent",
               )}
             >
               {s.label}
-              {s.id === "members" && pendingInvites > 0 ? (
-                <Badge variant="secondary" className="ml-0.5">
-                  {pendingInvites}
-                </Badge>
-              ) : null}
             </Link>
           )
         })}
@@ -966,6 +967,7 @@ function PermissionsCatalog({
   canEdit: boolean
   addError: string | null
 }) {
+  const [key, setKey] = useState("")
   // Admins implicitly hold the whole catalog; members hold what they're granted.
   const holders = (granted: (p: string) => boolean) =>
     adminCount + members.filter((m) => m.role === "member" && (m.productPermissions ?? []).some(granted)).length
@@ -976,8 +978,8 @@ function PermissionsCatalog({
       <CardHeader>
         <CardTitle>What people can do in {appName}</CardTitle>
         <CardDescription>
-          {appName} asks Guachi what each person may do, and this is the list it knows. You choose who gets each one
-          in Members. The app's admins always have them all.
+          Each line is one thing a person can be allowed to do in {appName}. You choose who gets which in Members.
+          The app's admins can do all of it.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -1030,9 +1032,9 @@ function PermissionsCatalog({
 
         {canEdit && hasApp ? (
           <Form
-            key={catalog.length}
             method="post"
             aria-labelledby="new-permission"
+            onSubmit={() => setKey("")}
             className="flex flex-col gap-2 border-t pt-4"
           >
             <input type="hidden" name="intent" value="add-permission" />
@@ -1048,6 +1050,8 @@ function PermissionsCatalog({
             <Input
               id="add-permission"
               name="permission"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
               placeholder="invoices:write"
               autoCapitalize="none"
               required
@@ -1056,6 +1060,9 @@ function PermissionsCatalog({
               disabled={busy}
               className={`${FIELD} font-mono`}
             />
+            {key.trim() ? (
+              <p className="text-muted-foreground text-sm">It will read “{permissionName(key.trim())}”.</p>
+            ) : null}
             {addError ? (
               <p role="alert" className="text-destructive text-sm">
                 {addError}
@@ -1115,35 +1122,6 @@ function RemovePermission({ permission, holders, busy }: { permission: string; h
   )
 }
 
-/** Copy-to-clipboard icon button with a transient checkmark. */
-function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="shrink-0"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        } catch {
-          // clipboard unavailable; no-op
-        }
-      }}
-    >
-      {copied ? (
-        <Check className="size-3.5" aria-hidden="true" />
-      ) : (
-        <Copy className="size-3.5" aria-hidden="true" />
-      )}
-      <span className="sr-only">{label}</span>
-    </Button>
-  )
-}
-
 const selectClass =
   "border-input bg-transparent focus-visible:ring-ring/50 h-11 w-full rounded-lg border px-2.5 text-base shadow-xs sm:h-9 sm:text-sm focus-visible:ring-[3px] focus-visible:outline-none"
 
@@ -1171,7 +1149,7 @@ function PermissionPicker({
       {permissionGroups(options).map((group) => (
         <fieldset key={group.name} className="grid gap-x-6 sm:grid-cols-2">
           {group.name ? (
-            <legend className="mb-1 text-sm font-medium">{groups?.[group.name] ?? group.name}</legend>
+            <legend className="text-muted-foreground mb-1 text-xs font-medium">{groups?.[group.name] ?? group.name}</legend>
           ) : null}
           {group.keys.map((p) => (
             <CheckRow key={p} name={name} value={p} checked={selected.includes(p)} disabled={disabled}>
@@ -1242,7 +1220,7 @@ function MemberAccess({
       {role === "member" ? (
         <>
           <div className="flex flex-col gap-2">
-            <h4 className="text-sm font-medium">What they can do in {appName}</h4>
+            <h4 className="font-semibold">What they can do in {appName}</h4>
             <PermissionPicker name="productPermissions" options={catalog} selected={productPermissions} disabled={disabled} />
             {resourceTypes.map((t) => (
               <ResourcePicker
@@ -1255,9 +1233,10 @@ function MemberAccess({
               />
             ))}
           </div>
-          <details className="border-t pt-2" open={permissions.length > 0}>
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
-              Let them manage {appName} here in Guachi (optional)
+          <details className="group/manage border-t pt-2" open={permissions.length > 0}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+              Also let them manage {appName} in Guachi (optional)
+              <ChevronDown className="size-5 shrink-0 transition-transform group-open/manage:rotate-180" aria-hidden="true" />
             </summary>
             <div className="pt-2">
               <PermissionPicker
@@ -1475,8 +1454,11 @@ function MemberRow({
   const submit = useSubmit()
   const [editing, setEditing] = useState(false)
   const [role, setRole] = useState<AppRole>(member.role)
-  const count = (held: string[] | null, where: string) => (held?.length ? [`${held.length} in ${where}`] : [])
-  const access = [...count(member.productPermissions, app.appName), ...count(member.permissions, "Guachi")]
+  const names = [
+    ...(member.productPermissions ?? []).map(permissionName),
+    ...(member.permissions ?? []).map((p) => APP_PERMISSION_LABELS[p as AppPermission] ?? p),
+  ]
+  const access = names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")
 
   if (editing) {
     return (
@@ -1511,6 +1493,35 @@ function MemberRow({
             </Button>
           </div>
         </Form>
+        <div className="mt-4 border-t pt-3">
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={
+              <Button variant="ghost" className="text-destructive h-11 w-full sm:h-9 sm:w-auto" disabled={busy}>
+                <Trash2 className="size-4" aria-hidden="true" />
+                Remove from {app.appName}
+              </Button>
+            }
+          />
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove {member.email}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                They lose their access to {app.appName}. You can invite them again later.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() => submit({ intent: "remove-member", userId: member.userId }, { method: "post" })}
+              >
+                Remove
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        </div>
       </li>
     )
   }
@@ -1543,41 +1554,12 @@ function MemberRow({
               <span className="sr-only"> ({member.email})</span>
             </Button>
           ) : null}
-          {canManage ? (
-            <AlertDialog>
-              <AlertDialogTrigger
-                render={
-                  <Button variant="ghost" className={`${ACTION} text-destructive`} disabled={busy}>
-                    <Trash2 className="size-4" aria-hidden="true" />
-                    Remove
-                  </Button>
-                }
-              />
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Remove {member.email}?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    They lose their access to {app.appName}. You can invite them again later.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    onClick={() => submit({ intent: "remove-member", userId: member.userId }, { method: "post" })}
-                  >
-                    Remove
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          ) : null}
         </>
       }
     >
       {member.name ? <span className="break-all">{member.email}</span> : null}
       <span>
-        {member.role === "admin" ? "Can do everything" : access.length ? `Permissions: ${access.join(", ")}` : "No permissions"}
+        {member.role === "admin" ? "Can do everything" : access || "No permissions"}
       </span>
     </Row>
   )
@@ -1612,7 +1594,7 @@ function CreateApiKeyForm({ busy, error, disabled }: { busy: boolean; error: str
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <h4 className="text-sm font-medium">What it can do in Guachi</h4>
+        <h4 className="font-semibold">What it can do in Guachi</h4>
         <PermissionPicker
           name="permissions"
           options={APP_PERMISSIONS}
@@ -1650,9 +1632,9 @@ type ApiKeyRowData = {
 }
 
 const statusVariant: Record<ApiKeyRowData["status"], "default" | "secondary" | "outline"> = {
-  active: "default",
+  active: "secondary",
   expired: "outline",
-  revoked: "secondary",
+  revoked: "outline",
 }
 
 /** One API key, with a confirmation before it stops working. */
@@ -1673,13 +1655,13 @@ function ApiKeyRow({ apiKey, busy, canRevoke }: { apiKey: ApiKeyRowData; busy: b
               render={
                 <Button variant="ghost" className={`${ACTION} text-destructive`} disabled={busy}>
                   <Trash2 className="size-4" aria-hidden="true" />
-                  Turn off
+                  Turn off for good
                 </Button>
               }
             />
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Turn off “{apiKey.name}”?</AlertDialogTitle>
+                <AlertDialogTitle>Turn off “{apiKey.name}” for good?</AlertDialogTitle>
                 <AlertDialogDescription>
                   It stops working right away, and so does the program that uses it. This can't be undone.
                 </AlertDialogDescription>
@@ -1690,7 +1672,7 @@ function ApiKeyRow({ apiKey, busy, canRevoke }: { apiKey: ApiKeyRowData; busy: b
                   variant="destructive"
                   onClick={() => submit({ intent: "revoke-api-key", keyId: apiKey.id }, { method: "post" })}
                 >
-                  Turn off
+                  Turn off for good
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -1707,4 +1689,4 @@ function ApiKeyRow({ apiKey, busy, canRevoke }: { apiKey: ApiKeyRowData; busy: b
   )
 }
 
-const STATUS: Record<ApiKeyRowData["status"], string> = { active: "Works", expired: "Expired", revoked: "Turned off" }
+const STATUS: Record<ApiKeyRowData["status"], string> = { active: "Active", expired: "Expired", revoked: "Turned off" }

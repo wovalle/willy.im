@@ -47,7 +47,7 @@ test("typing the code", async ({ page, lang, t, shot }) => {
   await press(page, t.cancel)
   await onPage(page, t.cancelled("Colmado"))
   await shot(page, "cancelled")
-  await press(page, t.goBack)
+  await press(page, t.register("Colmado"))
   await press(page, t.enter("Colmado"))
   await endsIn(page, COLMADO, email)
 
@@ -85,7 +85,7 @@ test("an invitation", async ({ page, baseURL, lang, t, shot }) => {
   const link = `${baseURL}/invite/accept?token=invite-${lang}`
   await page.setContent(inviteEmail({ app: "Finca", invitedBy: "Marta Díaz", link }).html)
   await shot(page, "invite-email")
-  await page.getByRole("link").click()
+  await page.getByRole("link").first().click()
 
   await onPage(page, t.holdInvited("Finca", "Marta Díaz"))
   await shot(page, "invite")
@@ -104,7 +104,7 @@ test("an invitation", async ({ page, baseURL, lang, t, shot }) => {
 test("someone who isn't on the list", async ({ page, lang, t, shot }) => {
   const email = `stranger-${lang}@example.com`
   await page.goto(`${FINCA}/auth/login`)
-  await onPage(page, t.holdInviteOnly("Finca"))
+  await onPage(page, t.hold("Finca"))
   await shot(page, "invite-only")
   await askForCode(page, t, email)
   await page.getByLabel(t.code).fill((await codeMail(email)).code)
@@ -131,7 +131,7 @@ test("an invitation that expired, and the new one", async ({ page, browser, base
   const link = `${baseURL}/invite/renew/vieja-${lang}`
   await inviter.setContent(renewalEmail({ app: "Finca", email, link }).html)
   await shot(inviter, "renewal-email")
-  await inviter.getByRole("link").click()
+  await inviter.getByRole("link").first().click()
   await onPage(inviter, t.hold(null))
   await askForCode(inviter, t, `julia-${lang}@example.com`)
   await inviter.getByLabel(t.code).fill((await codeMail(`julia-${lang}@example.com`)).code)

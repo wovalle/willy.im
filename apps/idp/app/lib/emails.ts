@@ -67,6 +67,13 @@ const small = (text: string, lang?: Lang) =>
     "0 0 6px",
   )
 
+/** The same again, for whoever reads English: after a line, with a link of its own. */
+const inEnglish = (href: string, title: string, text: string, label: string) =>
+  row(
+    `<div lang="en" style="border-top:1px solid #dfe4ee;padding-top:20px;font-size:14px;line-height:21px;color:${SOFT};"><strong style="color:${INK};">${escapeHtml(title)}</strong><br>${escapeHtml(text)}<br><a href="${escapeHtml(href)}" style="display:inline-block;padding:10px 0;color:#23315e;font-weight:600;">${escapeHtml(label)}</a></div>`,
+    "18px 0 0",
+  )
+
 const originOf = (link: string) => new URL(link).origin
 
 const SIGNED = {
@@ -124,7 +131,7 @@ export function codeEmail(input: { lang: Lang; app: string | null; code: string;
 export function inviteEmail(input: { app: string; invitedBy: string | null; link: string }) {
   const { app, invitedBy, link } = input
   const es = `${invitedBy ? `${invitedBy} te envió` : "Te enviaron"} una invitación a ${app}`
-  const en = `${invitedBy ? `${invitedBy} sent you` : "You got"} an invitation to ${app}. Go in with this same email address, so I can confirm it's you.`
+  const en = `${invitedBy ? `${invitedBy} sent you` : "You got"} an invitation to ${app}`
   return {
     subject: `Invitación a ${app} / Invitation to ${app}`,
     html: shell({
@@ -137,9 +144,7 @@ export function inviteEmail(input: { app: string; invitedBy: string | null; link
         paragraph("Entra con este mismo correo, para confirmar que eres tú."),
         button(link, `Entrar a ${app}`),
         small("Vence en 7 días. Si no la esperabas, ignora este correo."),
-        row(`<div style="border-top:1px solid #e3e7f0;font-size:0;line-height:0;">&nbsp;</div>`, "14px 0 0"),
-        small(en, "en"),
-        small("It expires in 7 days. If you weren't expecting it, ignore this email.", "en"),
+        inEnglish(link, en, "Enter with this same email, so I can confirm it's you. It expires in 7 days. If you weren't expecting it, ignore this email.", `Enter ${app}`),
       ].join("\n"),
     }),
   }
@@ -152,16 +157,15 @@ export function renewalEmail(input: { app: string; email: string; link: string }
     subject: `${email} necesita una invitación nueva a ${app} / needs a new invitation to ${app}`,
     html: shell({
       lang: "es",
-      preview: "La que tenía venció. Si la aceptas, le llega una nueva.",
+      preview: "La que tenía venció. Si aceptas, le llega una nueva.",
       signed: SIGNED.es(app),
       origin: originOf(link),
       body: [
         heading(`${email} necesita una invitación nueva a ${app}`),
-        paragraph("La que tenía venció. Si la aceptas, le llega una nueva a ese mismo correo."),
+        paragraph("La que tenía venció. Si aceptas, le llega una nueva a ese mismo correo."),
         button(link, "Revisar y enviar"),
         small("Si no conoces a esta persona, ignora este correo y no entra nadie."),
-        row(`<div style="border-top:1px solid #e3e7f0;font-size:0;line-height:0;">&nbsp;</div>`, "14px 0 0"),
-        small(`${email} needs a new invitation to ${app}. Theirs expired. If you accept, a new one goes to that same email. If you don't know them, ignore this email.`, "en"),
+        inEnglish(link, `${email} needs a new invitation to ${app}`, "Theirs expired. If you accept, a new one goes to that same email. If you don't know this person, ignore this email and nobody gets in.", "Review and send"),
       ].join("\n"),
     }),
   }
